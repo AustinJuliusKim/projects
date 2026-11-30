@@ -1,5 +1,6 @@
 import Nav from "../components/Nav";
 import Footer from "../components/Footer";
+import TagChips from "../components/TagChips";
 import { posts } from "../posts";
 import "./blog.css";
 
@@ -28,15 +29,7 @@ export default function Blog() {
                     <time dateTime={post.date}>{post.dateDisplay}</time>
                   </p>
                   <p className="b-desc">{post.description}</p>
-                  {post.tags.length > 0 && (
-                    <div className="chips">
-                      {post.tags.map((tag) => (
-                        <span key={tag} className="chip">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <TagChips tags={post.tags} />
                 </li>
               ))}
             </ul>
