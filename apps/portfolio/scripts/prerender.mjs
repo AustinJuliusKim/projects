@@ -16,6 +16,7 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { allTags, postsForTag } from "../src/tag-utils.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = join(root, "dist");
@@ -151,6 +152,32 @@ for (const p of POSTS) {
       `<article><h1>${esc(p.title)}</h1>` +
         `<p><time datetime="${p.date}">${esc(p.dateDisplay)}</time></p>` +
         `${p.html}</article>`
+    )
+  );
+}
+
+// One directory per tag, listing its posts newest first. Unknown tags get no
+// file; the SPA shell renders the not-found state for them.
+for (const { tag, slug, count } of allTags(POSTS)) {
+  const title = `Posts tagged "${tag}" — ${AUTHOR}`;
+  const items = postsForTag(POSTS, tag)
+    .map(
+      (p) =>
+        `<article><h2><a href="/blog/${p.slug}">${esc(p.title)}</a></h2>` +
+        `<p><time datetime="${p.date}">${esc(p.dateDisplay)}</time></p>` +
+        `<p>${esc(p.description)}</p></article>`
+    )
+    .join("");
+  await write(
+    `blog/tag/${slug}`,
+    render(
+      shell,
+      {
+        title,
+        description: `${count} ${count === 1 ? "post" : "posts"} tagged "${tag}" on ${BLOG_TITLE}.`,
+        url: `${SITE}/blog/tag/${slug}`,
+      },
+      `<h1>${esc(title)}</h1>${items}`
     )
   );
 }
