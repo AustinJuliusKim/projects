@@ -1,9 +1,9 @@
 ---
 title: "The loop is the easy part"
-date: "2026-11-30"
+date: "2026-12-01"
 description: "A hands-on tour of agent graph engineering in LangGraph.js — state, loops, checkpoints, interrupts, fan-out — and what happened when I let a gate graph build a feature on this blog."
 tags: [agents, langgraph, claude-code]
-draft: true
+draft: false
 ---
 
 Sometime in July, "graph engineering" became a phrase people say on purpose. The definition going around is reasonable: design your agent system as nodes, edges and shared state, and treat a loop as the special case where a path returns to an earlier node. The advice that comes with it is better than most advice: get good at the loop first, and only split the work into a graph when the work forces you to.
