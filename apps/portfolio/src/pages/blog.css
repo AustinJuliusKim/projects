@@ -158,3 +158,13 @@
     background-color: var(--shiki-dark-bg) !important;
   }
 }
+
+/* Tag chips are links on blog pages. */
+.chip-link {
+  text-decoration: none;
+}
+
+.chip-link:hover,
+.chip-link:focus-visible {
+  color: var(--text);
+}

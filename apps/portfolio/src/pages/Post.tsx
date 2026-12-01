@@ -1,6 +1,7 @@
 import { useParams } from "react-router-dom";
 import Nav from "../components/Nav";
 import Footer from "../components/Footer";
+import TagChips from "../components/TagChips";
 import { findPost } from "../posts";
 import "./blog.css";
 
@@ -36,6 +37,7 @@ export default function Post() {
             <p className="b-meta">
               <time dateTime={post.date}>{post.dateDisplay}</time>
             </p>
+            <TagChips tags={post.tags} />
           </header>
           {/* Rendered at build time by scripts/build-posts.mjs from markdown in
               content/posts/. The input is authored in this repo, not user input. */}
