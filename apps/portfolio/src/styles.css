@@ -291,16 +291,73 @@ h3 {
 }
 
 /* ---- Work ---- */
-.project {
-  padding: 28px 0;
-  border-top: 1px solid var(--border);
+/* Cards: projects and jobs. The resting border is a real 1px border; the animated
+   sweep is an out-of-flow ::before overlay, so hover/focus never moves layout. */
+@property --angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0turn;
 }
-.project:first-of-type {
-  border-top: none;
-  padding-top: 0;
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
-.project h3 {
-  font-size: 1.4rem;
+@media (min-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.card {
+  --card-border: color-mix(in srgb, var(--text) 16%, var(--bg));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 26px;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--bg-elevated);
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--angle),
+    var(--accent),
+    color-mix(in srgb, var(--accent) 12%, transparent) 30%,
+    color-mix(in srgb, var(--accent) 12%, transparent) 60%,
+    var(--accent)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+}
+.card:hover::before,
+.card:focus-within::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card::before {
+    transition: opacity 0.25s ease;
+  }
+  .card:hover::before,
+  .card:focus-within::before {
+    animation: card-sweep 6s linear infinite;
+  }
+}
+@keyframes card-sweep {
+  to {
+    --angle: 1turn;
+  }
+}
+.project h3,
+.job h3 {
+  font-size: 1.3rem;
   margin: 0 0 6px;
   display: flex;
   align-items: baseline;
@@ -314,15 +371,80 @@ h3 {
 }
 .project p.desc {
   margin: 0 0 16px;
-  max-width: 72ch;
 }
-.project ul {
+.card .highlights {
   margin: 0 0 18px;
   padding-left: 20px;
-  max-width: 72ch;
+  list-style: disc;
 }
-.project li {
+.job .highlights {
+  margin-bottom: 0;
+}
+.job .highlights li:last-child {
+  margin-bottom: 0;
+}
+.card .highlights li {
   margin-bottom: 7px;
+}
+.stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+}
+
+/* Experience timeline: a thin rail on the left, a dot per job. */
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 28px;
+  position: relative;
+  max-width: 800px; /* keeps job bullets at a readable measure on wide screens */
+}
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--border);
+  border-radius: 2px;
+}
+.tl-item {
+  position: relative;
+  margin-bottom: 24px;
+}
+.tl-item:last-child {
+  margin-bottom: 0;
+}
+.tl-item::before {
+  content: "";
+  position: absolute;
+  left: -28px;
+  top: 30px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--accent);
+}
+.job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 16px;
+  color: var(--text-muted);
+}
+.job-role {
+  font-size: 1.05rem;
+}
+.job-period {
+  font-family: var(--mono);
+  font-size: 13px;
+  align-self: center;
 }
 .chips {
   display: flex;
@@ -337,6 +459,10 @@ h3 {
   border-radius: 6px;
   background: var(--chip-bg);
   color: var(--text-muted);
+}
+.stack .chip {
+  border-radius: 999px;
+  padding: 3px 11px;
 }
 /* Status badge — sits in the .project h3 flex row. */
 .badge {
@@ -407,6 +533,7 @@ h3 {
 }
 
 .project .p-links {
+  margin-top: auto;
   display: flex;
   gap: 18px;
   font-size: 15px;

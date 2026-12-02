@@ -15,8 +15,9 @@ export default function Work() {
         <h2 id="work-h" style={{ margin: "0 0 28px", fontSize: "1.6rem" }}>
           Things I designed, built, and shipped.
         </h2>
+        <div className="cards">
         {projects.map((p) => (
-          <article className="project" key={p.name}>
+          <article className="project card" key={p.name}>
             <h3>
               {p.name}
               <span className={`badge badge--${p.status}`}>
@@ -26,9 +27,16 @@ export default function Work() {
             <p className="p-tag">{p.tagline}</p>
             {p.statusNote && <p className="p-status-note">{p.statusNote}</p>}
             <p className="desc">{p.description}</p>
-            <ul>
+            <ul className="highlights">
               {p.highlights.map((h, i) => (
                 <li key={i}>{h}</li>
+              ))}
+            </ul>
+            <ul className="stack" aria-label={`${p.name} tech stack`}>
+              {p.stack.map((t) => (
+                <li className="chip" key={t}>
+                  {t}
+                </li>
               ))}
             </ul>
             <dl className="spec">
@@ -54,6 +62,7 @@ export default function Work() {
             </div>
           </article>
         ))}
+        </div>
         {showsMtgData && <p className="attribution">{mtgAttribution}</p>}
       </div>
     </section>
