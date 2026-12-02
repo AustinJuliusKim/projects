@@ -252,30 +252,32 @@ export default function Studio() {
       </a>
       <Nav />
       <main id="main" className="studio">
-        <header className="st-hero">
-          <div className="wrap">
-            <p className="eyebrow">{STUDIO_NAME}</p>
-            <h1>{c.h1}</h1>
-            <p className="lede">{c.lede}</p>
-            <div className="cta-row">
-              <a className="btn primary" href="#lead-form">
-                Get the free checklist
-              </a>
-              <a className="btn" href="#how">
-                How it works
-              </a>
+        <div className="st-top">
+          <header className="st-hero">
+            <div className="wrap">
+              <p className="eyebrow">{STUDIO_NAME}</p>
+              <h1>{c.h1}</h1>
+              <p className="lede">{c.lede}</p>
+              <div className="cta-row">
+                <a className="btn primary" href="#lead-form">
+                  Get the free checklist
+                </a>
+                <a className="btn" href="#how">
+                  How it works
+                </a>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <section aria-labelledby="form-h" className="st-form-section">
-          <div className="wrap">
-            <span id="form-h" hidden>
-              Free checklist signup
-            </span>
-            <FormCard />
-          </div>
-        </section>
+          <section aria-labelledby="form-h" className="st-form-section">
+            <div className="wrap">
+              <span id="form-h" hidden>
+                Free checklist signup
+              </span>
+              <FormCard />
+            </div>
+          </section>
+        </div>
 
         <section aria-labelledby="pillars-h">
           <div className="wrap">

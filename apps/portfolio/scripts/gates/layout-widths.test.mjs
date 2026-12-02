@@ -33,13 +33,18 @@ async function visit(path, vw, init) {
 
 const widths = (page) =>
   page.evaluate(() => {
-    const w = (sel) => {
-      const el = document.querySelector(sel);
-      if (!el) return null;
+    const box = (el) => {
       const r = el.getBoundingClientRect();
       return { width: Math.round(r.width), left: Math.round(r.left) };
     };
-    return { main: w("main .wrap"), nav: w(".nav .wrap"), foot: w("footer .wrap") };
+    const one = (sel) => {
+      const el = document.querySelector(sel);
+      return el ? box(el) : null;
+    };
+    // The page container is the widest .wrap in <main>. (On /studio the hero's own .wrap is
+    // deliberately one grid column wide beside the form card, so "the first .wrap" is not it.)
+    const wraps = [...document.querySelectorAll("main .wrap")].map(box).sort((a, b) => b.width - a.width);
+    return { main: wraps[0] ?? null, nav: one(".nav .wrap"), foot: one("footer .wrap") };
   });
 
 for (const path of [...MARKETING, ...READING]) {
@@ -90,5 +95,20 @@ test("/studio pillar cards widen with the container (were 211px each)", async ()
     );
     assert.equal(ws.length, 3);
     for (const w of ws) assert.ok(w >= 300, `@${vw}: pillar ${w}px < 300px`);
+  }
+});
+
+test("/studio: the hero/form band uses the same content edges as the nav", async () => {
+  for (const vw of [1024, 1280, 1440, 1920]) {
+    const e = await visit("/studio", vw, (page) =>
+      page.evaluate(() => {
+        const nav = document.querySelector(".nav .wrap").getBoundingClientRect();
+        const hero = document.querySelector(".st-hero .wrap").getBoundingClientRect();
+        const card = document.querySelector(".st-card").getBoundingClientRect();
+        return { navLeft: nav.left + 24, navRight: nav.right - 24, heroLeft: hero.left, cardRight: card.right };
+      }),
+    );
+    assert.ok(Math.abs(e.heroLeft - e.navLeft) <= 1, `@${vw}: hero left ${e.heroLeft} vs nav content left ${e.navLeft}`);
+    assert.ok(Math.abs(e.cardRight - e.navRight) <= 1, `@${vw}: card right ${e.cardRight} vs nav content right ${e.navRight}`);
   }
 });
