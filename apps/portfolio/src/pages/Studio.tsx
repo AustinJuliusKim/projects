@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Nav from "../components/Nav";
 import Footer from "../components/Footer";
+import HeroMesh from "../components/HeroMesh";
 import { profile } from "../data";
 import { STUDIO_NAME, CHECKLIST_HREF, studioCopy } from "../studio";
 import { useReveal } from "../reveal";
@@ -244,65 +245,6 @@ function FormCard({ id }: { id?: string }) {
   );
 }
 
-// The one 3D moment: a Three.js wave mesh behind the hero, desktop only. It is a progressive
-// enhancement: nothing is created below 1024px or under prefers-reduced-motion, and the
-// three chunk is requested by a dynamic import() once the page has loaded and is idle.
-function HeroMesh() {
-  const hostRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const wide = window.matchMedia("(min-width: 1024px)");
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const wanted = () => wide.matches && !calm.matches;
-    let dead = false;
-    let loading = false;
-    let unmount: (() => void) | null = null;
-
-    const load = () => {
-      loading = true;
-      const go = () => {
-        if (dead) return;
-        import("../hero-mesh")
-          .then((m) => {
-            loading = false;
-            if (!dead && wanted() && !unmount) unmount = m.mountHeroMesh(host);
-          })
-          .catch(() => {
-            loading = false; // decorative: a failed chunk just means no mesh
-          });
-      };
-      // requestIdleCallback is missing in Safari; fall back to a timer after load.
-      const idle = (window as { requestIdleCallback?: Window["requestIdleCallback"] }).requestIdleCallback;
-      const afterLoad = () => (idle ? idle.call(window, go, { timeout: 3000 }) : window.setTimeout(go, 1200));
-      if (document.readyState === "complete") afterLoad();
-      else window.addEventListener("load", afterLoad, { once: true });
-    };
-
-    const sync = () => {
-      if (wanted()) {
-        if (!unmount && !loading) load();
-      } else if (unmount) {
-        unmount();
-        unmount = null;
-      }
-    };
-    sync();
-    wide.addEventListener("change", sync);
-    calm.addEventListener("change", sync);
-    return () => {
-      dead = true;
-      wide.removeEventListener("change", sync);
-      calm.removeEventListener("change", sync);
-      unmount?.();
-      unmount = null;
-    };
-  }, []);
-
-  return <div className="st-mesh" ref={hostRef} aria-hidden="true" />;
-}
-
 export default function Studio() {
   useReveal();
   const c = studioCopy;
@@ -313,7 +255,7 @@ export default function Studio() {
       </a>
       <Nav />
       <main id="main" className="studio">
-        <div className="st-top">
+        <div className="st-top hero-bg">
           <HeroMesh />
           <header className="st-hero">
             <div className="wrap">

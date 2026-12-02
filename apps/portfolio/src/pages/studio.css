@@ -34,28 +34,8 @@
    the page whether the two are stacked (below 1024px) or side by side. */
 .studio .st-top {
   border-bottom: 1px solid var(--border);
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-}
-/* A slow, faint accent gradient drifting behind the hero. Absolutely positioned and
-   transform-only, so it costs no layout. Static (not animated) under reduced motion. */
-.studio .st-top::before {
-  content: "";
-  position: absolute;
-  inset: -20% -10%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(38% 50% at 18% 28%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
-    radial-gradient(34% 46% at 82% 18%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-    radial-gradient(40% 50% at 62% 92%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .studio .st-top::before {
-    animation: st-drift 32s ease-in-out infinite alternate;
-    will-change: transform;
-  }
   .st-pillar {
     transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
   }
@@ -66,35 +46,6 @@
 }
 .st-pillar:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-/* The wave mesh (src/hero-mesh.ts) lives in this host: out of flow, behind the text, faded
-   toward the top so the headline and lede keep their contrast. */
-.studio .st-mesh {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
-}
-@media (max-width: 1023px) {
-  .studio .st-mesh {
-    display: none;
-  }
-}
-@keyframes st-drift {
-  from {
-    transform: translate3d(-3%, 2%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(3%, -2%, 0) scale(1.08);
-  }
-}
-@media print {
-  .studio .st-top::before,
-  .studio .st-mesh {
-    display: none;
-  }
 }
 
 .st-card {
