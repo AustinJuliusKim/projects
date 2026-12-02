@@ -67,6 +67,21 @@
 .st-pillar:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
+/* The wave mesh (src/hero-mesh.ts) lives in this host: out of flow, behind the text, faded
+   toward the top so the headline and lede keep their contrast. */
+.studio .st-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
+}
+@media (max-width: 1023px) {
+  .studio .st-mesh {
+    display: none;
+  }
+}
 @keyframes st-drift {
   from {
     transform: translate3d(-3%, 2%, 0) scale(1);
@@ -76,7 +91,8 @@
   }
 }
 @media print {
-  .studio .st-top::before {
+  .studio .st-top::before,
+  .studio .st-mesh {
     display: none;
   }
 }
