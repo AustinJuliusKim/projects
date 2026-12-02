@@ -73,6 +73,21 @@ a:hover {
   padding: 0 24px;
 }
 
+/* Marketing pages (/ and /studio) get a wider desktop container. Reading pages (blog,
+   posts, résumé) never use .page-wide and keep the 720px reading width. The nav, main
+   and footer all sit inside it, so the nav lines up with the content. Text blocks keep
+   their own ch measure so lines never run edge to edge. */
+@media (min-width: 1024px) {
+  .page-wide {
+    --max: 1080px;
+  }
+}
+@media (min-width: 1440px) {
+  .page-wide {
+    --max: 1200px;
+  }
+}
+
 /* ---- Skip link ---- */
 .skip {
   position: absolute;
@@ -171,6 +186,63 @@ h3 {
   font-size: 15px;
   margin: 0 0 32px;
 }
+
+/* ---- Hero background (shared by / and /studio) ----
+   A slow, faint accent gradient drifting behind the hero, plus the Three.js wave mesh host
+   (src/components/HeroMesh.tsx). Both are absolutely positioned and out of flow, so they cost
+   no layout. The gradient is static (not animated) under reduced motion. */
+.hero-bg {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.hero-bg::before {
+  content: "";
+  position: absolute;
+  inset: -20% -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 50% at 18% 28%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
+    radial-gradient(34% 46% at 82% 18%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    radial-gradient(40% 50% at 62% 92%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-bg::before {
+    animation: hero-drift 32s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+}
+/* The wave mesh lives in this host: out of flow, behind the text, faded toward the top so the
+   headline and lede keep their contrast. */
+.hero-mesh {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.8) 30%, rgba(0, 0, 0, 0.22) 65%, transparent 100%);
+}
+@media (max-width: 1023px) {
+  .hero-mesh {
+    display: none;
+  }
+}
+@keyframes hero-drift {
+  from {
+    transform: translate3d(-3%, 2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
+  }
+}
+@media print {
+  .hero-bg::before,
+  .hero-mesh {
+    display: none;
+  }
+}
+
 .cta-row {
   display: flex;
   flex-wrap: wrap;
@@ -212,6 +284,7 @@ h3 {
 .about p {
   color: var(--text);
   margin: 0 0 18px;
+  max-width: 68ch;
 }
 .about p:last-child {
   margin-bottom: 0;
@@ -241,10 +314,12 @@ h3 {
 }
 .project p.desc {
   margin: 0 0 16px;
+  max-width: 72ch;
 }
 .project ul {
   margin: 0 0 18px;
   padding-left: 20px;
+  max-width: 72ch;
 }
 .project li {
   margin-bottom: 7px;
@@ -294,6 +369,7 @@ h3 {
   display: grid;
   gap: 7px;
   margin: 0 0 18px;
+  max-width: 86ch;
 }
 .spec-row {
   display: grid;
@@ -321,6 +397,7 @@ h3 {
 }
 
 .attribution {
+  max-width: 90ch;
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-muted);
@@ -369,4 +446,39 @@ footer {
   padding: 32px 0 48px;
   color: var(--text-muted);
   font-size: 14px;
+}
+
+/* ---- Motion ----
+   Scroll-reveal is progressive enhancement: the hidden state exists only under
+   html.reveal-on, which useReveal() (src/reveal.ts) sets after JS runs and only when
+   the visitor has not asked for reduced motion. Prerendered / no-JS HTML shows everything. */
+.reveal-on [data-reveal]:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .reveal-init [data-reveal] {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+@media print {
+  .reveal-on [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

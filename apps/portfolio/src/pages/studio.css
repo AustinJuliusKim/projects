@@ -12,6 +12,12 @@
   margin: 0 0 8px;
   max-width: 56ch;
 }
+/* Body text keeps a reading measure when the container widens. */
+.studio section p,
+.studio .st-steps li,
+.studio .st-privacy li {
+  max-width: 68ch;
+}
 .studio .st-h2 {
   margin: 0 0 24px;
   font-size: 1.6rem;
@@ -22,6 +28,24 @@
 }
 .studio .st-form-section {
   padding: 16px 0 56px;
+  border-bottom: none;
+}
+/* The hero and the signup card share one band; its bottom rule lives here so it spans
+   the page whether the two are stacked (below 1024px) or side by side. */
+.studio .st-top {
+  border-bottom: 1px solid var(--border);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .st-pillar {
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .st-pillar:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+}
+.st-pillar:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 
 .st-card {
@@ -182,5 +206,42 @@
   }
   .st-card {
     padding: 28px;
+  }
+}
+
+/* Desktop: hero text on the left, the signup card on the right, top-aligned, so the form
+   is above the fold on a laptop. .st-top takes over the .wrap gutters (same left/right
+   edges as the nav and the rest of the page) and its two children drop their own. */
+@media (min-width: 1024px) {
+  .studio .st-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: 56px;
+    align-items: start;
+    padding-inline: max(24px, calc((100% - var(--max)) / 2 + 24px));
+  }
+  .studio .st-top .wrap {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  .studio .st-hero,
+  .studio .st-form-section {
+    padding: 64px 0 56px;
+  }
+  .studio .st-form-section {
+    padding-top: 64px;
+  }
+  .studio .st-hero h1 {
+    font-size: clamp(2.3rem, 3.4vw, 3rem);
+  }
+  .studio .st-form {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+  }
+  .studio .st-form .st-consent,
+  .studio .st-form .st-status,
+  .studio .st-form .btn {
+    grid-column: 1 / -1;
   }
 }

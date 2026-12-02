@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from "react";
 import Nav from "../components/Nav";
 import Footer from "../components/Footer";
+import HeroMesh from "../components/HeroMesh";
 import { profile } from "../data";
 import { STUDIO_NAME, CHECKLIST_HREF, studioCopy } from "../studio";
+import { useReveal } from "../reveal";
 import "./studio.css";
 
 const BUSINESS_TYPES = [
@@ -244,40 +246,44 @@ function FormCard({ id }: { id?: string }) {
 }
 
 export default function Studio() {
+  useReveal();
   const c = studioCopy;
   return (
-    <>
+    <div className="page-wide">
       <a className="skip" href="#main">
         Skip to content
       </a>
       <Nav />
       <main id="main" className="studio">
-        <header className="st-hero">
-          <div className="wrap">
-            <p className="eyebrow">{STUDIO_NAME}</p>
-            <h1>{c.h1}</h1>
-            <p className="lede">{c.lede}</p>
-            <div className="cta-row">
-              <a className="btn primary" href="#lead-form">
-                Get the free checklist
-              </a>
-              <a className="btn" href="#how">
-                How it works
-              </a>
+        <div className="st-top hero-bg">
+          <HeroMesh />
+          <header className="st-hero">
+            <div className="wrap">
+              <p className="eyebrow">{STUDIO_NAME}</p>
+              <h1>{c.h1}</h1>
+              <p className="lede">{c.lede}</p>
+              <div className="cta-row">
+                <a className="btn primary" href="#lead-form">
+                  Get the free checklist
+                </a>
+                <a className="btn" href="#how">
+                  How it works
+                </a>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
 
-        <section aria-labelledby="form-h" className="st-form-section">
-          <div className="wrap">
-            <span id="form-h" hidden>
-              Free checklist signup
-            </span>
-            <FormCard />
-          </div>
-        </section>
+          <section aria-labelledby="form-h" className="st-form-section">
+            <div className="wrap">
+              <span id="form-h" hidden>
+                Free checklist signup
+              </span>
+              <FormCard />
+            </div>
+          </section>
+        </div>
 
-        <section aria-labelledby="pillars-h">
+        <section aria-labelledby="pillars-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">What I do</p>
             <h2 id="pillars-h" className="st-h2">
@@ -299,7 +305,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section id="how" aria-labelledby="how-h">
+        <section id="how" aria-labelledby="how-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">How it works</p>
             <h2 id="how-h" className="st-h2">
@@ -322,7 +328,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="why-h">
+        <section aria-labelledby="why-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">Why me</p>
             <h2 id="why-h" className="st-h2">
@@ -340,7 +346,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="faq-h">
+        <section aria-labelledby="faq-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">FAQ</p>
             <h2 id="faq-h" className="st-h2">
@@ -376,7 +382,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="cta-h">
+        <section aria-labelledby="cta-h" data-reveal>
           <div className="wrap">
             <h2 id="cta-h" className="st-h2">
               Start with the checklist.
@@ -390,7 +396,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section id="privacy" aria-labelledby="privacy-h" className="st-privacy">
+        <section id="privacy" aria-labelledby="privacy-h" className="st-privacy" data-reveal>
           <div className="wrap">
             <h2 id="privacy-h" className="st-h2">
               Privacy
@@ -416,6 +422,6 @@ export default function Studio() {
         </section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

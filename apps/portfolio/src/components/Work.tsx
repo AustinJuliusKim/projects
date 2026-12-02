@@ -9,7 +9,7 @@ export default function Work() {
   const showsMtgData = projects.some((p) => p.name.startsWith("MTG"));
 
   return (
-    <section id="work" aria-labelledby="work-h">
+    <section id="work" aria-labelledby="work-h" data-reveal>
       <div className="wrap">
         <p className="eyebrow">Selected work</p>
         <h2 id="work-h" style={{ margin: "0 0 28px", fontSize: "1.6rem" }}>

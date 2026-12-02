@@ -2,7 +2,7 @@ import { skills } from "../data";
 
 export default function Skills() {
   return (
-    <section id="skills" aria-labelledby="skills-h">
+    <section id="skills" aria-labelledby="skills-h" data-reveal>
       <div className="wrap">
         <p className="eyebrow">Skills</p>
         <h2 id="skills-h" style={{ margin: "0 0 28px", fontSize: "1.6rem" }}>

@@ -3,9 +3,11 @@ import Nav from "../components/Nav";
 import Footer from "../components/Footer";
 import { posts } from "../posts";
 import { postsForTag, tagLabel } from "../tag-utils.mjs";
+import { useReveal } from "../reveal";
 import "./blog.css";
 
 export default function Tag() {
+  useReveal();
   const { tag } = useParams<{ tag: string }>();
   const label = tag === undefined ? undefined : tagLabel(posts, tag);
   const tagged = tag === undefined ? [] : postsForTag(posts, tag);
@@ -34,7 +36,7 @@ export default function Tag() {
         <div className="wrap">
           <p className="eyebrow">Writing</p>
           <h1 className="b-title">Posts tagged “{label}”</h1>
-          <ul className="b-list">
+          <ul className="b-list" data-reveal>
             {tagged.map((post) => (
               <li key={post.slug} className="b-item">
                 <h2 className="b-item-title">
