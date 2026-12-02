@@ -40,7 +40,7 @@ test("built CSS hides [data-reveal] only under .reveal-on", () => {
 });
 
 test("built CSS puts reveal transitions behind prefers-reduced-motion: no-preference", () => {
-  const i = css.indexOf("prefers-reduced-motion:no-preference");
+  const i = css.search(/prefers-reduced-motion:\s*no-preference/);
   assert.ok(i >= 0, "a no-preference media block exists");
   const tail = css.slice(i);
   assert.match(tail, /data-reveal[^{}]*\{[^{}]*transition/);

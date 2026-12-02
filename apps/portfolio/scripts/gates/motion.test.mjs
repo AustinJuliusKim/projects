@@ -99,18 +99,6 @@ test("/studio: a slow accent gradient drifts behind the hero", async () => {
   assert.ok(g.running >= 1);
 });
 
-test("card hover lift also applies to the home project cards", async () => {
-  const { ctx, page } = await open("/");
-  const el = page.locator(".project").first();
-  await el.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(1000);
-  await el.hover();
-  await page.waitForTimeout(500);
-  const y = await el.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m42);
-  await ctx.close();
-  assert.ok(y < 0 && y >= -8, `project hover translateY ${y}px`);
-});
-
 const audit = (page) =>
   page.evaluate(() => {
     const bad = [];

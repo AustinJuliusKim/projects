@@ -2,7 +2,7 @@ import { profile } from "../data";
 
 export default function Contact() {
   return (
-    <section id="contact" className="contact" aria-labelledby="contact-h">
+    <section id="contact" className="contact" aria-labelledby="contact-h" data-reveal>
       <div className="wrap">
         <p className="eyebrow">Contact</p>
         <h2 id="contact-h">Let's talk.</h2>

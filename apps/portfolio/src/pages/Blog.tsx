@@ -2,9 +2,11 @@ import Nav from "../components/Nav";
 import Footer from "../components/Footer";
 import TagChips from "../components/TagChips";
 import { posts } from "../posts";
+import { useReveal } from "../reveal";
 import "./blog.css";
 
 export default function Blog() {
+  useReveal();
   return (
     <>
       <Nav />
@@ -19,7 +21,7 @@ export default function Blog() {
           {posts.length === 0 ? (
             <p className="b-empty">Nothing published yet.</p>
           ) : (
-            <ul className="b-list">
+            <ul className="b-list" data-reveal>
               {posts.map((post) => (
                 <li key={post.slug} className="b-item">
                   <h2 className="b-item-title">

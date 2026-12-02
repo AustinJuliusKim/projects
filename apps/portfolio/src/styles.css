@@ -390,3 +390,38 @@ footer {
   color: var(--text-muted);
   font-size: 14px;
 }
+
+/* ---- Motion ----
+   Scroll-reveal is progressive enhancement: the hidden state exists only under
+   html.reveal-on, which useReveal() (src/reveal.ts) sets after JS runs and only when
+   the visitor has not asked for reduced motion. Prerendered / no-JS HTML shows everything. */
+.reveal-on [data-reveal]:not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(14px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .reveal-init [data-reveal] {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+@media print {
+  .reveal-on [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

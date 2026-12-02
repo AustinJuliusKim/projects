@@ -3,6 +3,7 @@ import Nav from "../components/Nav";
 import Footer from "../components/Footer";
 import { profile } from "../data";
 import { STUDIO_NAME, CHECKLIST_HREF, studioCopy } from "../studio";
+import { useReveal } from "../reveal";
 import "./studio.css";
 
 const BUSINESS_TYPES = [
@@ -244,6 +245,7 @@ function FormCard({ id }: { id?: string }) {
 }
 
 export default function Studio() {
+  useReveal();
   const c = studioCopy;
   return (
     <div className="page-wide">
@@ -279,7 +281,7 @@ export default function Studio() {
           </section>
         </div>
 
-        <section aria-labelledby="pillars-h">
+        <section aria-labelledby="pillars-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">What I do</p>
             <h2 id="pillars-h" className="st-h2">
@@ -301,7 +303,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section id="how" aria-labelledby="how-h">
+        <section id="how" aria-labelledby="how-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">How it works</p>
             <h2 id="how-h" className="st-h2">
@@ -324,7 +326,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="why-h">
+        <section aria-labelledby="why-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">Why me</p>
             <h2 id="why-h" className="st-h2">
@@ -342,7 +344,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="faq-h">
+        <section aria-labelledby="faq-h" data-reveal>
           <div className="wrap">
             <p className="eyebrow">FAQ</p>
             <h2 id="faq-h" className="st-h2">
@@ -378,7 +380,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section aria-labelledby="cta-h">
+        <section aria-labelledby="cta-h" data-reveal>
           <div className="wrap">
             <h2 id="cta-h" className="st-h2">
               Start with the checklist.
@@ -392,7 +394,7 @@ export default function Studio() {
           </div>
         </section>
 
-        <section id="privacy" aria-labelledby="privacy-h" className="st-privacy">
+        <section id="privacy" aria-labelledby="privacy-h" className="st-privacy" data-reveal>
           <div className="wrap">
             <h2 id="privacy-h" className="st-h2">
               Privacy
