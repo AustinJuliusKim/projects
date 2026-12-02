@@ -36,12 +36,13 @@ for (const [vw, vh] of [[390, 844], [1440, 900]]) {
           if (!cs.transitionDuration.split(",").every((d) => parseFloat(d) === 0)) bad.push(`transition ${cs.transitionDuration}`);
           if (cs.animationName !== "none") bad.push(`animation ${cs.animationName}`);
         }
-        const top = document.querySelector(".st-top");
+        const top = document.querySelector(".hero-bg");
         const pseudo = top ? getComputedStyle(top, "::before").animationName : "none";
         return {
           n: targets.length,
           bad,
           pseudo,
+          hasBg: !!top,
           running: document.getAnimations().length,
           canvas: document.querySelectorAll("canvas").length,
           revealOn: document.documentElement.classList.contains("reveal-on"),
@@ -50,6 +51,7 @@ for (const [vw, vh] of [[390, 844], [1440, 900]]) {
       await ctx.close();
       assert.ok(r.n >= 1, "page has reveal targets (so the checks above mean something)");
       assert.deepEqual(r.bad, []);
+      if (path !== "/blog") assert.equal(r.hasBg, true, "hero background wrapper present");
       assert.equal(r.pseudo, "none", "gradient drift is off");
       assert.equal(r.running, 0, "no running animations or transitions");
       assert.equal(r.canvas, 0, "no canvas");

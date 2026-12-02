@@ -1,5 +1,5 @@
 // Bundle budget: entry JS (gzip) <= 1.10x the baseline; three lives in its own lazy chunk that
-// is requested only on /studio at >=1024px.
+// is requested only on / and /studio at >=1024px.
 // Needs a build and a served build: SERVER_URL=http://localhost:4173 node --test scripts/gates/bundle-budget.test.mjs
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +41,8 @@ test("three is in its own lazy chunk, not in the entry and not preloaded", () =>
 const NEVER = [
   ["/studio", 390, 844],
   ["/studio", 1023, 800],
-  ["/", 1440, 900],
+  ["/", 390, 844],
+  ["/", 1023, 800],
   ["/blog", 1440, 900],
   [POST_PATH, 1440, 900],
   ["/resume", 1440, 900],
@@ -59,13 +60,14 @@ for (const [path, vw, vh] of NEVER) {
   });
 }
 
-test("/studio @1440: the three chunk loads after the page is interactive", async () => {
+for (const path of ["/", "/studio"]) {
+test(`${path} @1440: the three chunk loads after the page is interactive`, async () => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const seen = [];
   page.on("requestfinished", (r) => seen.push({ url: r.url(), t: Date.now() }));
   const t0 = Date.now();
-  await page.goto(BASE + "/studio", { waitUntil: "load" });
+  await page.goto(BASE + path, { waitUntil: "load" });
   const loadAt = Date.now();
   await page.waitForSelector("canvas", { timeout: 10000 });
   const mesh = seen.filter((s) => MESH.test(s.url));
@@ -74,3 +76,4 @@ test("/studio @1440: the three chunk loads after the page is interactive", async
   console.log(`load event at +${loadAt - t0}ms; mesh chunk finished at +${mesh[0].t - t0}ms`);
   assert.ok(mesh[0].t >= loadAt - 50, "mesh chunk is requested after the load event, not during the critical path");
 });
+}

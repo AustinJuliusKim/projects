@@ -86,10 +86,11 @@ test("/studio: pillars lift on hover", async () => {
   assert.ok(hovered < 0 && hovered >= -8, `hover translateY ${hovered}px should be a small lift`);
 });
 
-test("/studio: a slow accent gradient drifts behind the hero", async () => {
-  const { ctx, page } = await open("/studio");
+for (const path of ["/", "/studio"]) {
+test(`${path}: a slow accent gradient drifts behind the hero`, async () => {
+  const { ctx, page } = await open(path);
   const g = await page.evaluate(() => {
-    const cs = getComputedStyle(document.querySelector(".st-top"), "::before");
+    const cs = getComputedStyle(document.querySelector(".hero-bg"), "::before");
     return { name: cs.animationName, dur: parseFloat(cs.animationDuration), bg: cs.backgroundImage, running: document.getAnimations().length };
   });
   await ctx.close();
@@ -98,6 +99,7 @@ test("/studio: a slow accent gradient drifts behind the hero", async () => {
   assert.match(g.bg, /gradient/);
   assert.ok(g.running >= 1);
 });
+}
 
 const audit = (page) =>
   page.evaluate(() => {

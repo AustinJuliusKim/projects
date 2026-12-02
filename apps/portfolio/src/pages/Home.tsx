@@ -1,5 +1,6 @@
 import Nav from "../components/Nav";
 import Hero from "../components/Hero";
+import HeroMesh from "../components/HeroMesh";
 import About from "../components/About";
 import Work from "../components/Work";
 import Skills from "../components/Skills";
@@ -16,7 +17,10 @@ export default function Home() {
       </a>
       <Nav />
       <main id="main">
-        <Hero />
+        <div className="hero-bg">
+          <HeroMesh />
+          <Hero />
+        </div>
         <About />
         <Work />
         <Skills />

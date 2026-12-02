@@ -38,3 +38,32 @@ for (const [path, sels] of Object.entries(MOBILE_SPECS)) {
     assert.deepEqual(bad, []);
   });
 }
+
+// The one allowed difference at 390px is the faint accent gradient behind the hero (on / as on
+// /studio). It must stay out of flow (absolute, no pointer events) and the mesh must not exist.
+for (const path of Object.keys(MOBILE_SPECS)) {
+  test(`390px ${path}: only the out-of-flow gradient was added, no mesh canvas`, async () => {
+    const { ctx, page } = await newMobilePage(browser);
+    await page.goto(BASE + path, { waitUntil: "networkidle" });
+    await page.waitForTimeout(2500);
+    const r = await page.evaluate(() => {
+      const bg = document.querySelector(".hero-bg");
+      const cs = bg && getComputedStyle(bg, "::before");
+      return {
+        has: !!bg,
+        pos: cs?.position,
+        pointer: cs?.pointerEvents,
+        image: cs?.backgroundImage,
+        mesh: getComputedStyle(document.querySelector(".hero-mesh")).display,
+        canvas: document.querySelectorAll("canvas").length,
+      };
+    });
+    await ctx.close();
+    assert.equal(r.has, true);
+    assert.equal(r.pos, "absolute");
+    assert.equal(r.pointer, "none");
+    assert.match(r.image, /gradient/);
+    assert.equal(r.mesh, "none");
+    assert.equal(r.canvas, 0);
+  });
+}
