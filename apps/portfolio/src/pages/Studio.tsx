@@ -246,7 +246,7 @@ function FormCard({ id }: { id?: string }) {
 export default function Studio() {
   const c = studioCopy;
   return (
-    <>
+    <div className="page-wide">
       <a className="skip" href="#main">
         Skip to content
       </a>
@@ -416,6 +416,6 @@ export default function Studio() {
         </section>
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

@@ -12,6 +12,12 @@
   margin: 0 0 8px;
   max-width: 56ch;
 }
+/* Body text keeps a reading measure when the container widens. */
+.studio section p,
+.studio .st-steps li,
+.studio .st-privacy li {
+  max-width: 68ch;
+}
 .studio .st-h2 {
   margin: 0 0 24px;
   font-size: 1.6rem;

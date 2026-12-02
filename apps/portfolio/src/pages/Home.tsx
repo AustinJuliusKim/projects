@@ -8,7 +8,7 @@ import Footer from "../components/Footer";
 
 export default function Home() {
   return (
-    <>
+    <div className="page-wide">
       <a className="skip" href="#work">
         Skip to work
       </a>
@@ -21,6 +21,6 @@ export default function Home() {
         <Contact />
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

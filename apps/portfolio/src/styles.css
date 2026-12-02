@@ -73,6 +73,21 @@ a:hover {
   padding: 0 24px;
 }
 
+/* Marketing pages (/ and /studio) get a wider desktop container. Reading pages (blog,
+   posts, résumé) never use .page-wide and keep the 720px reading width. The nav, main
+   and footer all sit inside it, so the nav lines up with the content. Text blocks keep
+   their own ch measure so lines never run edge to edge. */
+@media (min-width: 1024px) {
+  .page-wide {
+    --max: 1080px;
+  }
+}
+@media (min-width: 1440px) {
+  .page-wide {
+    --max: 1200px;
+  }
+}
+
 /* ---- Skip link ---- */
 .skip {
   position: absolute;
@@ -212,6 +227,7 @@ h3 {
 .about p {
   color: var(--text);
   margin: 0 0 18px;
+  max-width: 68ch;
 }
 .about p:last-child {
   margin-bottom: 0;
@@ -241,10 +257,12 @@ h3 {
 }
 .project p.desc {
   margin: 0 0 16px;
+  max-width: 72ch;
 }
 .project ul {
   margin: 0 0 18px;
   padding-left: 20px;
+  max-width: 72ch;
 }
 .project li {
   margin-bottom: 7px;
@@ -294,6 +312,7 @@ h3 {
   display: grid;
   gap: 7px;
   margin: 0 0 18px;
+  max-width: 86ch;
 }
 .spec-row {
   display: grid;
@@ -321,6 +340,7 @@ h3 {
 }
 
 .attribution {
+  max-width: 90ch;
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-muted);

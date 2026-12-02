@@ -70,7 +70,12 @@ test("text blocks keep a measure: no paragraph or list line runs edge to edge", 
       page.evaluate(() =>
         [...document.querySelectorAll("main p, main li")]
           .filter((el) => !el.closest(".st-card") && el.getClientRects().length)
-          .map((el) => ({ text: el.textContent.slice(0, 40), w: Math.round(el.getBoundingClientRect().width) }))
+          // widest rendered line: the text range's box, not the (possibly wider) block box
+          .map((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return { text: el.textContent.slice(0, 40), w: Math.round(range.getBoundingClientRect().width) };
+          })
           .filter((x) => x.w > 780),
       ),
     );
