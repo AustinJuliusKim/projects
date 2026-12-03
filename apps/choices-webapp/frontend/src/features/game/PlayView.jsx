@@ -22,7 +22,7 @@ import Button from "@/components/Button.jsx";
 import { clearIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported, isIosSafari, isStandalone } from "@/lib/push.js";
 import { isNative } from "@/lib/platform.js";
-import { Smartphone } from "lucide-react";
+import { Smartphone, X } from "lucide-react";
 
 // Adaptive polling (foreground fallback; push is primary). The interval
 // tracks how hot the game is; hidden tabs stop polling entirely and refetch
@@ -33,6 +33,7 @@ const POLL_MS = {
   idle: 30000, // my turn / game complete — remote changes are rare
 };
 const POLL_ERROR_MAX_MS = 60000;
+const IOS_HINT_KEY = "choices:iosHintDismissed";
 
 // wantsNew: the "#/?new=1" entry (History "+"). Lands on the play-again hub
 // when the game is complete; an active game just shows the board.
@@ -49,6 +50,23 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   // the streak from the same cache. Shares the getMe cache with every other
   // view — guests never grow an auth call.
   const replayLoop = useFlag("release_replay_loop");
+  const uxPass = useFlag("release_ux_pass");
+  // release_ux_pass: the single install hint lives here, dismissible.
+  const [iosHintDismissed, setIosHintDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(IOS_HINT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function dismissIosHint() {
+    setIosHintDismissed(true);
+    try {
+      localStorage.setItem(IOS_HINT_KEY, "1");
+    } catch {
+      /* private mode: dismissed for this session only */
+    }
+  }
   const flagsHydrated = useFlagsHydrated();
   const { me: meCached } = useMe();
   const premium = ["active", "past_due"].includes(meCached?.premium?.status);
@@ -425,8 +443,9 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
       <div className="container">
         <h1>Signed out</h1>
         <p className="muted">
-          This player seat was claimed on another device. Re-enter the code to
-          take it back, or join as the other player.
+          {uxPass
+            ? "Your seat was claimed on another device. Re-enter the game code to take it back."
+            : "This player seat was claimed on another device. Re-enter the code to take it back, or join as the other player."}
         </p>
         <Button variant="primary" onClick={leaveGame}>
           Back to start
@@ -527,10 +546,12 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
         // getState no longer carries the code (cache safety) — it lives in
         // the stored identity; state.code covers pre-migration identities.
         ((identity.code ?? state.code) ? (
-          <PinnedInvite code={identity.code ?? state.code} />
+          <PinnedInvite code={identity.code ?? state.code} pairingId={pairingId} />
         ) : (
           <div className="banner waiting">
-            Waiting for your opponent to join…
+            {uxPass
+              ? "Waiting for your partner to join…"
+              : "Waiting for your opponent to join…"}
           </div>
         ))}
 
@@ -538,11 +559,13 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
         <div className={`banner ${myTurn ? "your-turn" : "waiting"}`}>
           {myTurn
             ? "Your move. Cut one."
-            : `Waiting on player ${game.turn} to cut…`}
+            : uxPass
+              ? "Waiting on your partner to cut…"
+              : `Waiting on player ${game.turn} to cut…`}
         </div>
       )}
 
-      {state.bothJoined && (identity.code ?? state.code) && (
+      {!uxPass && state.bothJoined && (identity.code ?? state.code) && (
         <GameCodeLine
           code={identity.code ?? state.code}
           canCopy={identity.role === "A"}
@@ -608,7 +631,9 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
 
       {!replayLoop && complete && !iCanRematch && (
         <div className="banner waiting">
-          Waiting for player {state.nextStarter} to start the next game…
+          {uxPass
+            ? "Waiting for your partner to start the next game…"
+            : `Waiting for player ${state.nextStarter} to start the next game…`}
           {authEnabled && (
             <p className="upsell-line">
               <a href="#/premium" onClick={() => reportLinkClick("premium-interest")}>
@@ -619,24 +644,36 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
         </div>
       )}
 
-      {isIosSafari() && !isStandalone() && (
+      {isIosSafari() && !isStandalone() && !(uxPass && iosHintDismissed) && (
         <p className="hint">
           <Smartphone className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
           On iPhone? Tap Share → <strong>Add to Home Screen</strong>, then open
           the app from your Home Screen so you get a buzz when it's your turn.
+          {uxPass && (
+            <button
+              type="button"
+              className="hint-dismiss"
+              aria-label="Dismiss"
+              onClick={dismissIosHint}
+            >
+              <X size={16} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
         </p>
       )}
 
-      <div className="footer">
-        <span className="muted">You are Player {role}</span>
-        {/* Replay loop: leaving moves to Settings so the in-pairing action
-            is always "Play again". */}
-        {!replayLoop && (
-          <Button variant="ghost" onClick={leaveGame}>
-            Leave / switch player
-          </Button>
-        )}
-      </div>
+      {(!uxPass || !replayLoop) && (
+        <div className="footer">
+          {!uxPass && <span className="muted">You are Player {role}</span>}
+          {/* Replay loop: leaving moves to Settings so the in-pairing action
+              is always "Play again". */}
+          {!replayLoop && (
+            <Button variant="ghost" onClick={leaveGame}>
+              Leave / switch player
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

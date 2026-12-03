@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Share2 } from "lucide-react";
 import Button from "@/components/Button.jsx";
-import { shareInvite } from "@/features/game/invite.js";
+import { shareInvite, autoShareInvite } from "@/features/game/invite.js";
+import { useFlag } from "@/lib/flags.jsx";
 
 // Tap-to-copy feedback, local to whichever code block is on screen — the
 // pinned invite (pre-join) and the mid-game line never render together.
-function useCopyCode() {
+export function useCopyCode() {
   const [copied, setCopied] = useState(false);
   const copy = async (code) => {
     try {
@@ -21,12 +22,21 @@ function useCopyCode() {
 
 // Pinned invite on the game page while the opponent hasn't joined:
 // tappable code (copy) + share button under the waiting banner.
-export function PinnedInvite({ code }) {
+export function PinnedInvite({ code, pairingId }) {
   const [copied, copy] = useCopyCode();
+  const uxPass = useFlag("release_ux_pass");
+  // release_ux_pass: the share sheet opens once right after create (armed
+  // by CreatePairingView, consumed here so a reload never re-opens it).
+  useEffect(() => {
+    if (uxPass && pairingId) autoShareInvite(pairingId, code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uxPass, pairingId]);
   return (
     <div className="pinned-invite">
       <div className="banner waiting">
-        Share this code with your opponent to begin.
+        {uxPass
+          ? "Share this code with your partner to begin."
+          : "Share this code with your opponent to begin."}
       </div>
       <button
         type="button"
@@ -37,7 +47,11 @@ export function PinnedInvite({ code }) {
         {code}
         <span className="copy-hint">{copied ? "Copied!" : "Tap to copy"}</span>
       </button>
-      <Button onClick={() => shareInvite(code)} icon={Share2}>
+      <Button
+        variant={uxPass ? "primary" : "default"}
+        onClick={() => shareInvite(code)}
+        icon={Share2}
+      >
         Share invite
       </Button>
     </div>

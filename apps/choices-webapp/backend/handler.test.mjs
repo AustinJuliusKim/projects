@@ -1800,10 +1800,17 @@ test("first B claim emits push_sent(joined) only when the push is delivered", as
     .resolves({ Item: { subscription: { endpoint: "https://push.example/x" } } });
   ddbMock.on(PutCommand).resolves({});
   ddbMock.on(TransactWriteCommand).resolves({});
-  _setWebpushForTests({ sendNotification: async () => ({}) });
+  const sentPayloads = [];
+  _setWebpushForTests({
+    sendNotification: async (_sub, payload) => {
+      sentPayloads.push(JSON.parse(payload));
+      return {};
+    },
+  });
 
   const res = await handler(postEvent({ action: "claimSeat", code: "PLUM-42", seat: "B" }));
   assert.equal(res.statusCode, 200);
+  assert.equal(sentPayloads[0].body, "Your partner is in — they cut first.");
   const events = ddbMock
     .commandCalls(PutCommand)
     .map((c) => c.args[0].input.Item)

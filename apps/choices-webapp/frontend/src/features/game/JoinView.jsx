@@ -5,8 +5,10 @@ import { saveIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported } from "@/lib/push.js";
 import IosInstallHint from "@/components/IosInstallHint.jsx";
 import Button from "@/components/Button.jsx";
+import { useFlag } from "@/lib/flags.jsx";
 
 export default function JoinView({ prefillCode = "", onReady }) {
+  const uxPass = useFlag("release_ux_pass");
   const [code, setCode] = useState(prefillCode);
   // step: "code" -> enter code, "seat" -> pick Host/Guest
   const [step, setStep] = useState(prefillCode ? "seat" : "code");
@@ -59,6 +61,32 @@ export default function JoinView({ prefillCode = "", onReady }) {
     }
   }
 
+  // release_ux_pass: guest by default. One primary "Join game" claims seat B;
+  // the creator re-entering their own game uses the small link (seat A).
+  if (step === "seat" && uxPass) {
+    return (
+      <div className="container">
+        <h1>You've been given Choices</h1>
+        <p className="muted">
+          Code <strong>{code.trim().toUpperCase()}</strong>
+        </p>
+
+        <Button variant="primary" onClick={() => claim("B")} busy={busy}>
+          Join game
+        </Button>
+        {error && <p className="error">{error}</p>}
+        <div className="join-secondary">
+          <Button variant="link" onClick={() => setStep("code")} busy={busy} icon={ArrowLeft}>
+            Change code
+          </Button>
+          <Button variant="link" onClick={() => claim("A")} busy={busy}>
+            I created this game
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (step === "seat") {
     return (
       <div className="container">
@@ -88,7 +116,7 @@ export default function JoinView({ prefillCode = "", onReady }) {
       <h1>You've been given Choices</h1>
       <p className="muted">Enter the code and cut wisely.</p>
 
-      <IosInstallHint />
+      {!uxPass && <IosInstallHint />}
 
       <form onSubmit={onCodeSubmit}>
         <input

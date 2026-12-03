@@ -72,7 +72,6 @@ export default function BottomNav({ hash }) {
           key={t.id}
           className={`bottom-nav-tab${active === t.id ? " active" : ""}`}
           href={t.href}
-          aria-label={t.label}
           aria-current={active === t.id ? "page" : undefined}
         >
           <svg
@@ -87,6 +86,7 @@ export default function BottomNav({ hash }) {
           >
             {ICONS[t.id]}
           </svg>
+          <span className="bottom-nav-label">{t.label}</span>
           {t.id === "history" && streak != null && (
             <span className="bottom-nav-badge">
               <Flame size={10} strokeWidth={2} aria-hidden="true" />

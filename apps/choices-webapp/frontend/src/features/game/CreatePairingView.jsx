@@ -4,18 +4,16 @@ import { createPairing, claimSeat, linkClick, fillMyFour } from "@/lib/api.js";
 import { hasSession } from "@/lib/auth.js";
 import { saveIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported } from "@/lib/push.js";
-import { shareInvite } from "@/features/game/invite.js";
+import { shareInvite, armAutoShare } from "@/features/game/invite.js";
+import { useFlag } from "@/lib/flags.jsx";
 import IosInstallHint from "@/components/IosInstallHint.jsx";
 import TipJar, { PremiumTease } from "@/features/premium/support.jsx";
-import ChoiceInput from "@/features/game/ChoiceInput.jsx";
+import ChoiceForm from "@/features/game/ChoiceForm.jsx";
 import FillMyFour from "@/features/game/FillMyFour.jsx";
 import Button from "@/components/Button.jsx";
 
-// Mirror of backend game.mjs MIN_CHOICES/MAX_CHOICES.
-const MIN_CHOICES = 3;
-const MAX_CHOICES = 8;
-
 export default function CreatePairingView({ onReady }) {
+  const uxPass = useFlag("release_ux_pass");
   const [choices, setChoices] = useState(["", "", "", ""]);
   const [created, setCreated] = useState(null); // { pairingId, code }
   const [error, setError] = useState(null);
@@ -28,33 +26,63 @@ export default function CreatePairingView({ onReady }) {
   // Whether the 4 came from "Fill my 4" (game_created event provenance).
   const filledRef = useRef(false);
 
+  // Claim the creator's Host seat for `code`, save identity, enable push.
+  // Throws on failure; callers decide how to surface it.
+  async function claimAsHost(code) {
+    const res = await claimSeat(code, "A");
+    saveIdentity({ pairingId: res.pairingId, role: "A", token: res.token, code: res.code });
+    if (pushSupported()) {
+      enablePush(res.pairingId, "A", res.token).catch(() => {});
+    }
+    return res;
+  }
+
+  // release_ux_pass: claim A and go straight to the board. If the claim
+  // fails the pairing already exists, so keep `created` and offer a retry
+  // with the same code instead of making a second pairing.
+  async function claimAndEnter(code) {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await claimAsHost(code);
+      armAutoShare(res.pairingId);
+      if (onReady) onReady();
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
   async function onCreate(e) {
     e.preventDefault();
     setError(null);
     setBusy(true);
+    let res;
     try {
-      const res = await createPairing(
+      res = await createPairing(
         choices.map((c) => c.trim()),
         filledRef.current ? "fill4" : undefined
       );
-      // No identity yet — the creator claims the Host seat below.
-      setCreated({ pairingId: res.pairingId, code: res.code });
     } catch (err) {
       setError(err.message);
-    } finally {
       setBusy(false);
+      return;
     }
+    if (uxPass) {
+      setCreated({ pairingId: res.pairingId, code: res.code });
+      await claimAndEnter(res.code);
+      return;
+    }
+    // No identity yet — the creator claims the Host seat below.
+    setCreated({ pairingId: res.pairingId, code: res.code });
+    setBusy(false);
   }
 
   async function onContinueAsHost() {
     setError(null);
     setBusy(true);
     try {
-      const res = await claimSeat(created.code, "A");
-      saveIdentity({ pairingId: res.pairingId, role: "A", token: res.token, code: res.code });
-      if (pushSupported()) {
-        enablePush(res.pairingId, "A", res.token).catch(() => {});
-      }
+      const res = await claimAsHost(created.code);
       // The tease is tapped before a seat exists — report interest now that
       // we have a token (fire-and-forget, never blocks entering the game).
       if (premiumInterest) {
@@ -73,7 +101,26 @@ export default function CreatePairingView({ onReady }) {
     }
   }
 
-  if (created) {
+  if (created && uxPass && error) {
+    // The claim failed (success unmounts this view). While a retry is in
+    // flight the error clears and the form below shows its busy state.
+    return (
+      <div className="container">
+        <h1>Almost there</h1>
+        <p className="muted">
+          Your game is ready, but we couldn't open it on this device. Your
+          code is saved — try again.
+        </p>
+        <div className="code-display">{created.code}</div>
+        {error && <p className="error">{error}</p>}
+        <Button variant="primary" onClick={() => claimAndEnter(created.code)} busy={busy}>
+          {busy ? "Opening…" : "Try again"}
+        </Button>
+      </div>
+    );
+  }
+
+  if (created && !uxPass) {
     return (
       <div className="container">
         <h1>Game created</h1>
@@ -100,8 +147,6 @@ export default function CreatePairingView({ onReady }) {
     );
   }
 
-  const ready = choices.every((c) => c.trim().length > 0);
-
   return (
     <div className="container">
       <h1>Pick your choices</h1>
@@ -109,64 +154,30 @@ export default function CreatePairingView({ onReady }) {
         Give them Choices. You take turns cutting — the last one standing is
         dinner.
       </p>
-      <form onSubmit={onCreate}>
-        <FillMyFour
-          signedIn={hasSession()}
-          request={(occasion) => fillMyFour({ occasion })}
-          onFill={(cs) => {
-            filledRef.current = true;
-            setChoices(cs);
-          }}
-        />
-        {choices.map((c, i) => (
-          <div className="choice-row" key={i}>
-            <ChoiceInput
-              placeholder={`Choice ${i + 1}`}
-              value={c}
-              onChange={(v) => setChoice(i, v)}
-            />
-            {choices.length > MIN_CHOICES && (
-              <button
-                type="button"
-                className="choice-remove"
-                aria-label={`Remove choice ${i + 1}`}
-                onClick={() =>
-                  setChoices((cs) => cs.filter((_, j) => j !== i))
-                }
-              >
-                –
-              </button>
-            )}
-          </div>
-        ))}
-        {choices.length < MAX_CHOICES && (
-          <Button
-            variant="ghost"
-            type="button"
-            onClick={() => setChoices((cs) => [...cs, ""])}
-          >
-            + Add a choice
-          </Button>
-        )}
-        {error && <p className="error">{error}</p>}
-        {/* Clear all is always rendered (disabled when empty) — no layout shift. */}
-        <div className="form-actions">
-          <Button
-            variant="ghost"
-            type="button"
-            disabled={!choices.some((c) => c.trim())}
-            onClick={() => {
-              filledRef.current = false;
-              setChoices(["", "", "", ""]);
+      <ChoiceForm
+        choices={choices}
+        busy={busy}
+        error={error}
+        onSubmit={onCreate}
+        onChoiceChange={setChoice}
+        onAddChoice={() => setChoices((cs) => [...cs, ""])}
+        onRemoveChoice={(i) => setChoices((cs) => cs.filter((_, j) => j !== i))}
+        onClearAll={() => {
+          filledRef.current = false;
+          setChoices(["", "", "", ""]);
+        }}
+        submitLabel={busy ? "Creating…" : "Create game"}
+        header={
+          <FillMyFour
+            signedIn={hasSession()}
+            request={(occasion) => fillMyFour({ occasion })}
+            onFill={(cs) => {
+              filledRef.current = true;
+              setChoices(cs);
             }}
-          >
-            Clear all
-          </Button>
-          <Button variant="primary" type="submit" disabled={!ready} busy={busy}>
-            {busy ? "Creating…" : "Create game"}
-          </Button>
-        </div>
-      </form>
+          />
+        }
+      />
     </div>
   );
 }

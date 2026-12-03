@@ -3,10 +3,12 @@ import { Plus, KeyRound, History } from "lucide-react";
 import IosInstallHint from "@/components/IosInstallHint.jsx";
 import NavButton from "@/components/NavButton.jsx";
 import { authEnabled, hasSession } from "@/lib/auth.js";
+import { useFlag } from "@/lib/flags.jsx";
 
 // First screen for a device with no identity yet: start a new pairing, or join
 // an existing one with a code. The brand lockup lives in the persistent top bar.
 export default function Landing() {
+  const uxPass = useFlag("release_ux_pass");
   return (
     <div className="container">
       <p className="muted">
@@ -28,7 +30,7 @@ export default function Landing() {
         </NavButton>
       )}
 
-      <IosInstallHint />
+      {!uxPass && <IosInstallHint />}
     </div>
   );
 }

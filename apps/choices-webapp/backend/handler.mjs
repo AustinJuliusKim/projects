@@ -424,12 +424,12 @@ async function doClaimSeat(body, user) {
       throw err;
     }
 
-    // Best-effort: tell A their opponent joined (only on the first B claim).
+    // Best-effort: tell A their partner joined (only on the first B claim).
     if (wasFirstBClaim) {
       emitBusinessCount("GameJoined"); // funnel: both seats now occupied
       await pushTo(pairing, "A", {
         title: "They took the bait 😏",
-        body: "Your opponent is in — they cut first.",
+        body: "Your partner is in — they cut first.",
         url: "/",
       }, "joined");
     }
@@ -618,7 +618,7 @@ async function doRematch(body) {
   if (!replay) {
     await pushTo(pairing, otherRole(role), {
       title: "You've got new Choices 🎲",
-      body: `Player ${role} started a new game. You cut first.`,
+      body: "Your partner started a new game. You cut first.",
       url: "/",
     }, "rematch");
   }
