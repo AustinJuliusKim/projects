@@ -1,6 +1,7 @@
 # Choices UX overhaul — replayability when paired
 
 Status: **Phases 1–2 built and reviewed on `claude/funny-noether-ivped4`, not deployed** (started 2026-12-03). Living doc; updated as decisions land.
+PRs: AustinJuliusKim/projects#119, AustinJuliusKim/ObsidianVault#62.
 Vault notes consulted: `Choices Webapp.md`, `Choices Growth Plan.md` (ObsidianVault@f761c10).
 
 ## Problem
@@ -73,9 +74,24 @@ button, taps Leave, and starts a new pairing from Landing.
 Swap emoji used as icons in buttons, nav, headings and labels for Lucide
 icons; report bundle size before/after (budget: about +10 KB gzip).
 
-### Phase 3 — rest of the app
-Create/join, History, Premium, Settings and nav review against the same
-principles. Scoped after Phase 1 ships.
+### Phase 3 — wider pass (decided 2026-12-03, in progress)
+Behind a second flag, `release_ux_pass` (default off), unless noted:
+- **Join: guest by default.** One "Join game" button claims the guest seat;
+  a small "I created this game" link covers a host on a new device. Invite
+  links land straight on that button.
+- **Create: straight to the board.** Creating claims the host seat and lands
+  on the board with the pinned code and Share invite; the "Game created"
+  step, its tip jar and Premium tease go away.
+- **"You" and "your partner"** replace Player A / B in the UI; push
+  notification text changes unflagged.
+- **Game code moves to Settings** (a Pairing group, alongside Leave) once
+  both players have joined.
+- **One install hint**, dismissible, on the board only.
+- Unflagged: text labels on the bottom nav; one shared choice form for
+  create and play-again with a proper remove icon.
+
+Not in this pass: History and Premium redesign, nicknames, server-side seat
+auto-assignment.
 
 ## Build log (2026-12-03)
 - Phase 1 built, code-reviewed (two medium findings fixed: typeahead
@@ -93,11 +109,10 @@ principles. Scoped after Phase 1 ships.
 ## Open questions
 - What Christine actually taps is still unobserved; worth watching once the
   flag is on.
-- Phase 3 scope, after Phase 1 is in use.
 
 ## Task briefs
 `misc/coding-team/choices-replay/001-paired-replay-loop.md`,
-`002-lucide-icons.md`.
+`002-lucide-icons.md`, `003-wider-ux-pass.md`.
 
 ## Ops tasks (running list)
 - Backend deploy required for D1 (Lambda change). No new env vars so far.
