@@ -157,7 +157,7 @@ export function gameSummary(game, now = Date.now()) {
     winnerIndex: game.winnerIndex,
     winnerLabel: game.choices[game.winnerIndex],
     createdAt: game.createdAt,
-    completedAt: now,
+    completedAt: game.completedAt ?? now,
   };
 }
 

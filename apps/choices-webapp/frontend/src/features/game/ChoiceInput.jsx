@@ -67,10 +67,15 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
   // A programmatic autofocus (play-again hub) must not pop the dropdown over
   // the usual-suspects chips; the first real keystroke/refocus opens it.
   const skipOpenRef = useRef(autoFocus);
-  function onFocus() {
+  const swallowedOpenRef = useRef(false); // the autofocus skip ate an open; the first keystroke owes it
+  function ensureSession() {
     if (!sessionRef.current) sessionRef.current = crypto.randomUUID();
+  }
+  function onFocus() {
+    ensureSession();
     if (skipOpenRef.current) {
       skipOpenRef.current = false;
+      swallowedOpenRef.current = true;
       return;
     }
     setOpen(true);
@@ -120,7 +125,11 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
         maxLength={60}
         onChange={(e) => {
           setHighlight(-1);
-          setOpen(true);
+          if (swallowedOpenRef.current) {
+            swallowedOpenRef.current = false;
+            ensureSession();
+            setOpen(true);
+          }
           onChange(e.target.value);
         }}
         onFocus={onFocus}

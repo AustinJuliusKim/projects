@@ -7,6 +7,7 @@ import { useMe } from "@/hooks/useMe.js";
 import { useFlag, useFlagsHydrated } from "@/lib/flags.jsx";
 import {
   isStaleCompletion,
+  hubDismissKey,
   prefillChoices,
   usualSuspects,
   applyChip,
@@ -68,7 +69,6 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   const [settled, setSettled] = useState(false); // post-flip: drop front face from layout
   const [rematchRevealed, setRematchRevealed] = useState(false); // 2nd flip: winner card -> next-game form on the front face
   const [hubAuto, setHubAuto] = useState(false); // hub opened by the stale-return check, not a tap
-  const [highlightIndex, setHighlightIndex] = useState(-1); // the empty replacement slot
   const seededGameRef = useRef(null); // game number the hub form was last prefilled for
   const prefillUsedRef = useRef(false); // form still derives from the prefill (not Clear all'd)
 
@@ -138,7 +138,6 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
     if (seededGameRef.current !== g.number) {
       const seed = prefillChoices(g.choices, g.winnerIndex);
       setRematchChoices(seed.choices);
-      setHighlightIndex(seed.emptyIndex);
       seededGameRef.current = g.number;
       prefillUsedRef.current = true;
     }
@@ -149,6 +148,20 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   // Fresh-start on return: a complete game that finished > 3h ago (or has no
   // completedAt) opens on the hub, on load and when the app returns to the
   // foreground. Evaluated once per such moment so "See last result" sticks.
+  function hubDismissed(gameNumber) {
+    try {
+      return sessionStorage.getItem(hubDismissKey(pairingId, gameNumber)) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function dismissHub() {
+    try {
+      sessionStorage.setItem(hubDismissKey(pairingId, state.game.number), "1");
+    } catch {
+      /* private mode: falls back to reopening */
+    }
+  }
   const staleCheckRef = useRef(true);
   useEffect(() => {
     const onVisible = () => {
@@ -160,7 +173,13 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   useEffect(() => {
     if (!replayLoop || !state || !staleCheckRef.current) return;
     staleCheckRef.current = false;
-    if (complete && isStaleCompletion(state.game.completedAt)) openHub({ auto: true });
+    if (
+      complete &&
+      isStaleCompletion(state.game.completedAt) &&
+      !hubDismissed(state.game.number)
+    ) {
+      openHub({ auto: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [replayLoop, state, complete]);
 
@@ -473,11 +492,13 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
         onClearAll={() => {
           rematchFilledRef.current = false;
           prefillUsedRef.current = false;
-          setHighlightIndex(-1);
           setRematchChoices(["", "", "", ""]);
         }}
         onSubmit={onRematch}
-        onBack={() => setRematchRevealed(false)}
+        onBack={() => {
+          if (hubAuto) dismissHub();
+          setRematchRevealed(false);
+        }}
         hub={
           replayLoop
             ? {
@@ -485,7 +506,6 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
                 streak,
                 chips: usualSuspects(pairEntries, rematchChoices),
                 onChip: (label) => setRematchChoices((cs) => applyChip(cs, label)),
-                highlightIndex,
                 autoOpened: hubAuto,
               }
             : null

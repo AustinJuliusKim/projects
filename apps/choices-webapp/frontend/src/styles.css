@@ -1916,7 +1916,7 @@ body.no-scroll {
 }
 
 .hub-last {
-  margin: -8px 0 16px;
+  margin: 4px 0 16px;
   font-size: 0.9rem;
 }
 
@@ -1927,7 +1927,7 @@ body.no-scroll {
 }
 
 .usual-suspects {
-  margin: 4px 0 16px;
+  margin: 16px 0 16px;
 }
 
 .usual-suspects-label {

@@ -237,15 +237,35 @@ test("rematch source repeat reaches the event; unknown sources fall back to manu
 test("rematch on an active game is rejected (GAME_IN_PROGRESS)", async () => {
   ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: pairingItem() });
-  ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({
-    Item: { pk: "USER#u-1", premium: { status: "active" } },
-  });
 
-  const res = await handler(
-    postEvent(outOfTurnRematch, { authorization: "Bearer good-token" })
-  );
+  const res = await handler(postEvent(outOfTurnRematch));
   assert.equal(res.statusCode, 409);
   assert.equal(JSON.parse(res.body).code, "GAME_IN_PROGRESS");
+});
+
+test("simultaneous rematch: the loser reloads onto the active game 2 and gets 409, no push", async () => {
+  let pushes = 0;
+  _setWebpushForTests({ sendNotification: async () => { pushes++; return {}; } });
+  ddbMock.on(GetCommand).resolves({});
+  // First read: game 1 complete. After the lost race the reload sees the
+  // partner's already-started game 2.
+  ddbMock
+    .on(GetCommand, { Key: { pk: "PAIR#abc123" } })
+    .resolvesOnce({ Item: completedPairing() })
+    .resolves({
+      Item: pairingItem({
+        gameNumber: 2,
+        version: 4,
+        game: createGame(CHOICES, { startedBy: "B", number: 2 }),
+      }),
+    });
+  ddbMock.on(TransactWriteCommand).rejectsOnce(txConditionError());
+
+  const res = await handler(postEvent(outOfTurnRematch));
+  assert.equal(res.statusCode, 409);
+  assert.equal(JSON.parse(res.body).code, "GAME_IN_PROGRESS");
+  assert.equal(ddbMock.commandCalls(TransactWriteCommand).length, 1);
+  assert.equal(pushes, 0);
 });
 
 test("GET getState works and never exposes the code", async () => {

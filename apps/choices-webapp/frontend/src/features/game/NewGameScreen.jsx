@@ -30,7 +30,7 @@ export default function NewGameScreen({
   hub = null,
 }) {
   // hub (release_replay_loop): { lastWinner, streak, chips, onChip,
-  // highlightIndex, autoOpened }. Absent = today's "New game" screen.
+  // autoOpened }. Absent = today's "New game" screen.
   const fillMyFour = (
     <FillMyFour
       context="pairing"
@@ -40,6 +40,9 @@ export default function NewGameScreen({
     />
   );
   // Desktop only: popping the keyboard on a phone would hide the form.
+  // The highlighted slot is the first empty row (hub mode only), so removing
+  // a row above it can't strand the highlight.
+  const slotIndex = hub ? choices.findIndex((c) => !c.trim()) : -1;
   const focusSlot =
     hub != null &&
     typeof window !== "undefined" &&
@@ -65,12 +68,12 @@ export default function NewGameScreen({
         {choices.map((c, i) => (
           <div className="choice-row" key={i}>
             <ChoiceInput
-              placeholder={hub && i === hub.highlightIndex ? "Something new?" : `Choice ${i + 1}`}
+              placeholder={hub && i === slotIndex ? "Something new?" : `Choice ${i + 1}`}
               value={c}
               pairEntries={pairEntries}
               trackOpts={trackOpts}
-              highlight={hub != null && i === hub.highlightIndex && !c}
-              autoFocus={focusSlot && i === hub.highlightIndex}
+              highlight={hub != null && i === slotIndex}
+              autoFocus={focusSlot && i === slotIndex}
               onChange={(v) => onChoiceChange(i, v)}
             />
             {choices.length > MIN_CHOICES && (

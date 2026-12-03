@@ -15,6 +15,12 @@ export function isStaleCompletion(completedAt, now = Date.now()) {
   return now - completedAt > STALE_MS;
 }
 
+// sessionStorage key remembering that the user dismissed the auto-opened hub
+// ("See last result") for this pairing + game, so it doesn't reopen this session.
+export function hubDismissKey(pairingId, gameNumber) {
+  return `choices.hubDismissed.${pairingId}.${gameNumber}`;
+}
+
 // Last game's choices minus the winner, plus one empty slot for the
 // replacement — so the count matches last game. Returns { choices,
 // emptyIndex }. A bad winnerIndex keeps every choice and still appends the

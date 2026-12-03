@@ -1,6 +1,6 @@
 # Choices UX overhaul — replayability when paired
 
-Status: **planning** (started 2026-12-03). Living doc; updated as decisions land.
+Status: **Phases 1–2 built and reviewed on `claude/funny-noether-ivped4`, not deployed** (started 2026-12-03). Living doc; updated as decisions land.
 Vault notes consulted: `Choices Webapp.md`, `Choices Growth Plan.md` (ObsidianVault@f761c10).
 
 ## Problem
@@ -77,6 +77,19 @@ icons; report bundle size before/after (budget: about +10 KB gzip).
 Create/join, History, Premium, Settings and nav review against the same
 principles. Scoped after Phase 1 ships.
 
+## Build log (2026-12-03)
+- Phase 1 built, code-reviewed (two medium findings fixed: typeahead
+  reopening / Places session token, stale Premium copy), browser-checked
+  against a stubbed API. Backend 190 tests, frontend 20, build clean.
+- Phase 2: `lucide-react` added, +3.9 kB gzip on the main bundle.
+- `rematch` event is schema v2 (`source` gains `repeat`); chip taps are not
+  tracked separately.
+- Known gap while the flag is off: the backend already lets anyone start,
+  but the old UI still shows the Premium "skip the wait" upsell. Keep the
+  flag-off window short.
+- Not verified: iOS/native shell, real push, a partner starting a game while
+  the other is on the hub (relies on existing polling).
+
 ## Open questions
 - What Christine actually taps is still unobserved; worth watching once the
   flag is on.
@@ -89,5 +102,6 @@ principles. Scoped after Phase 1 ships.
 ## Ops tasks (running list)
 - Backend deploy required for D1 (Lambda change). No new env vars so far.
 - After deploy, flip `release_replay_loop` in the admin Flags tab (staging first).
+- Check Stripe product/price descriptions and marketing copy for the retired out-of-turn perk.
 - Vault: `/vault-sync` before shipping; `Choices Webapp.md` premium-perk
   entry must be updated for D1.

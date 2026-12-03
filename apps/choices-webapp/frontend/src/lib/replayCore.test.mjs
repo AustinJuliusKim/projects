@@ -7,6 +7,7 @@ import {
   usualSuspects,
   applyChip,
   rematchSource,
+  hubDismissKey,
 } from "./replayCore.mjs";
 
 test("staleness: fresh, boundary, old, and missing completedAt", () => {
@@ -64,4 +65,9 @@ test("rematchSource: fill4 wins, then repeat, else undefined", () => {
   assert.equal(rematchSource({ filled: true, seeded: true }), "fill4");
   assert.equal(rematchSource({ filled: false, seeded: true }), "repeat");
   assert.equal(rematchSource({ filled: false, seeded: false }), undefined);
+});
+
+test("hubDismissKey is scoped per pairing and game number", () => {
+  assert.notEqual(hubDismissKey("p1", 1), hubDismissKey("p1", 2));
+  assert.notEqual(hubDismissKey("p1", 1), hubDismissKey("p2", 1));
 });
