@@ -9,8 +9,8 @@ Pre-seed 4 choices, share a short code, and take turns eliminating until one win
 
 The player who picked the choices never eliminates first: elimination order is
 **non-starter → starter → non-starter**. A pairing is persistent — when a game
-completes, the other player can start a **rematch** with 4 new choices (the
-starter alternates each game). No accounts: each seat (A/B) is claimed via the
+completes, either player can start a **rematch** with new choices (whoever
+picks them, their partner cuts first). No accounts: each seat (A/B) is claimed via the
 code and guarded by a per-device `localStorage` token; claiming a seat again
 from a new device takes it over. Automatic "your turn" alerts via free
 **Web Push**.
@@ -129,7 +129,7 @@ flowchart LR
 ### App flow
 
 A pairing is persistent: completing a game unlocks a rematch with new choices
-and the starter alternates. No accounts on the game path — each seat is claimed
+that either player can start; the picker's partner cuts first. No accounts on the game path — each seat is claimed
 by join code and held by a per-device `localStorage` token.
 
 ```mermaid

@@ -98,6 +98,8 @@ export function applyElimination(game, role, index, now = Date.now()) {
     turn,
     status: done ? "complete" : "active",
     winnerIndex,
+    // Stamped on the completing cut only; absent on legacy complete games.
+    ...(done ? { completedAt: now } : {}),
   };
 }
 

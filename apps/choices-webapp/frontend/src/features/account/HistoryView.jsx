@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { track } from "@/lib/api.js";
 import { authEnabled, hasSession, signIn } from "@/lib/auth.js";
 import { useMe } from "@/hooks/useMe.js";
+import { useFlag } from "@/lib/flags.jsx";
+import { loadIdentity } from "@/lib/storage.js";
 import AccountSkeleton from "@/features/account/AccountSkeleton.jsx";
 import Button from "@/components/Button.jsx";
 import SegmentedTabs from "@/components/SegmentedTabs.jsx";
@@ -15,6 +17,8 @@ const RECENT_PAGE_SIZE = 10;
 // only in spirit (the native shell shows a coming-soon pitch since
 // authEnabled is false there).
 export default function HistoryView() {
+  // release_replay_loop: with a pairing, "+" lands on the play-again hub.
+  const replayLoop = useFlag("release_replay_loop") && !!loadIdentity();
   const signedIn = hasSession();
   const { me, error } = useMe();
   const [tab, setTab] = useState("winners");
@@ -71,7 +75,7 @@ export default function HistoryView() {
 
       {/* Quick path back to a new game while browsing — floats above the
           bottom nav, doesn't compete with any in-content action. */}
-      <a className="fab" href="#/" aria-label="New game">
+      <a className="fab" href={replayLoop ? "#/?new=1" : "#/"} aria-label={replayLoop ? "Play again" : "New game"}>
         +
       </a>
 

@@ -303,3 +303,11 @@ test("GameError carries a code", () => {
   assert.equal(e.code, "X");
   assert.equal(e.message, "msg");
 });
+
+test("completedAt is stamped only by the completing cut", () => {
+  let g = createGame(CHOICES, {}, 1000);
+  g = applyElimination(g, g.turn, 0, 2000);
+  assert.equal(g.completedAt, undefined);
+  while (g.status === "active") g = applyElimination(g, g.turn, liveIndices(g)[0], 3000);
+  assert.equal(g.completedAt, 3000);
+});

@@ -34,12 +34,13 @@ function WinnerAccountLine() {
 }
 
 // The winner card content (flip-card back face): "Get {winner}" + affiliate
-// order buttons + share/new-game actions. The flip mechanics and all game
+// order buttons + share/new-game actions (Play again leads when replayLoop). The flip mechanics and all game
 // state stay in PlayView; this renders purely from winnerName + callbacks.
 export default function WinnerFace({
   winnerName,
   complete,
   iCanRematch,
+  replayLoop = false,
   onShare,
   onPlatformClick,
   onTip,
@@ -51,6 +52,17 @@ export default function WinnerFace({
       <h2 className="reveal" style={{ "--d": "550ms" }}>
         Get {winnerName}
       </h2>
+      {/* release_replay_loop: Play again is the primary action for BOTH
+          players, straight under the heading and visible immediately. */}
+      {replayLoop && complete && (
+        <Button
+          variant="primary"
+          className="play-again-btn"
+          onClick={onStartNewGame}
+        >
+          Play again
+        </Button>
+      )}
       <div className="platform-btns reveal" style={{ "--d": "650ms" }}>
         {PLATFORMS.map((p) => (
           <NavButton
@@ -88,7 +100,7 @@ export default function WinnerFace({
       <div className="reveal" style={{ "--d": "850ms" }}>
         <div className="reveal-actions">
           <Button onClick={onShare}>📸 Share the reveal</Button>
-          {iCanRematch && (
+          {!replayLoop && iCanRematch && (
             <Button variant="primary" onClick={onStartNewGame}>
               🔄 Start a new game
             </Button>

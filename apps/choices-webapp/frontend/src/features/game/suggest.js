@@ -19,6 +19,30 @@ function recencyDecay(lastAt, now) {
   return 0.5 ** ((now - lastAt) / HALF_LIFE_MS);
 }
 
+// Ranking v1 score for one HIST# entry.
+export function pairScore(e, now = Date.now()) {
+  return 3 * (e.winCount || 0) + 2 * (e.entryCount || 0) * recencyDecay(e.lastAt, now);
+}
+
+// Query-less ranker for "usual suspects" chips: pair-history entries by the
+// same score as the typeahead, minus any normalized label in `exclude`
+// (a Set of normalizeText keys). Deduped by normalized text. Pure.
+export function rankPairEntries(pairEntries, { exclude = new Set(), limit = MAX_SHOWN, now = Date.now() } = {}) {
+  const seen = new Set(exclude);
+  const out = [];
+  const scored = (pairEntries ?? [])
+    .map((e) => ({ key: normalizeText(e.label), label: e.label, score: pairScore(e, now) }))
+    .filter((x) => x.key)
+    .sort((a, b) => b.score - a.score);
+  for (const x of scored) {
+    if (seen.has(x.key)) continue;
+    seen.add(x.key);
+    out.push({ key: x.key, label: x.label });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 // pairEntries: [{ label, entryCount, winCount, lastAt }] (HIST# values).
 // placesResults: [{ text, placeId }]. Returns [{ key, label, source,
 // placeId? }] capped at MAX_SHOWN.
@@ -35,9 +59,7 @@ export function rankSuggestions(query, pairEntries, placesResults, now = Date.no
       label: e.label,
       source: "pair",
       prefix: !q || key.startsWith(q) ? 1 : 0,
-      score:
-        3 * (e.winCount || 0) +
-        2 * (e.entryCount || 0) * recencyDecay(e.lastAt, now),
+      score: pairScore(e, now),
     }))
     .sort((a, b) => b.prefix - a.prefix || b.score - a.score);
   for (const s of scored) {

@@ -26,25 +26,50 @@ export default function NewGameScreen({
   onClearAll,
   onSubmit,
   onBack,
+  hub = null,
 }) {
+  // hub (release_replay_loop): { lastWinner, streak, chips, onChip,
+  // highlightIndex, autoOpened }. Absent = today's "New game" screen.
+  const fillMyFour = (
+    <FillMyFour
+      context="pairing"
+      trackOpts={trackOpts}
+      request={requestFill}
+      onFill={onFill}
+    />
+  );
+  // Desktop only: popping the keyboard on a phone would hide the form.
+  const focusSlot =
+    hub != null &&
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
   return (
     <div className="container">
-      <h1>New game 🎲</h1>
-      <p className="muted">Pick new choices. Player {other} cuts first.</p>
+      {hub ? (
+        <>
+          <h1>Play again</h1>
+          <p className="muted hub-last">
+            Last time: {hub.lastWinner}
+            {hub.streak > 0 && <> · {hub.streak}-day streak</>}
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>New game 🎲</h1>
+          <p className="muted">Pick new choices. Player {other} cuts first.</p>
+        </>
+      )}
       <form onSubmit={onSubmit}>
-        <FillMyFour
-          context="pairing"
-          trackOpts={trackOpts}
-          request={requestFill}
-          onFill={onFill}
-        />
+        {!hub && fillMyFour}
         {choices.map((c, i) => (
           <div className="choice-row" key={i}>
             <ChoiceInput
-              placeholder={`Choice ${i + 1}`}
+              placeholder={hub && i === hub.highlightIndex ? "Something new?" : `Choice ${i + 1}`}
               value={c}
               pairEntries={pairEntries}
               trackOpts={trackOpts}
+              highlight={hub != null && i === hub.highlightIndex && !c}
+              autoFocus={focusSlot && i === hub.highlightIndex}
               onChange={(v) => onChoiceChange(i, v)}
             />
             {choices.length > MIN_CHOICES && (
@@ -64,6 +89,24 @@ export default function NewGameScreen({
             + Add a choice
           </Button>
         )}
+        {hub && hub.chips.length > 0 && (
+          <div className="usual-suspects">
+            <p className="muted usual-suspects-label">Usual suspects</p>
+            <div className="usual-suspects-chips">
+              {hub.chips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  className="chip"
+                  onClick={() => hub.onChip(chip.label)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {hub && fillMyFour}
         {error && <p className="error">{error}</p>}
         {/* Clear all is always rendered (disabled when empty) — no layout shift. */}
         <div className="form-actions">
@@ -81,13 +124,13 @@ export default function NewGameScreen({
             busy={busy}
             disabled={choices.some((c) => !c.trim())}
           >
-            {busy ? "Starting…" : "🎲 Start new game"}
+            {busy ? "Starting…" : hub ? "Start game" : "🎲 Start new game"}
           </Button>
         </div>
       </form>
       <div className="footer">
         <Button variant="ghost" onClick={onBack}>
-          ← Back to results
+          {hub?.autoOpened ? "See last result" : "← Back to results"}
         </Button>
       </div>
     </div>

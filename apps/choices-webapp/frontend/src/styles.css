@@ -1891,3 +1891,50 @@ button.game-code-line {
 body.no-scroll {
   overflow: hidden;
 }
+
+/* --- Play-again hub (release_replay_loop) --- */
+.play-again-btn {
+  width: 100%;
+  margin: 4px 0 16px;
+}
+
+.hub-last {
+  margin: -8px 0 16px;
+  font-size: 0.9rem;
+}
+
+/* The one empty slot left by the winner: the obvious place to type. */
+.choice-input.is-new-slot {
+  border-color: var(--indigo);
+  background: color-mix(in srgb, var(--indigo) 12%, var(--card));
+}
+
+.usual-suspects {
+  margin: 4px 0 16px;
+}
+
+.usual-suspects-label {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+.usual-suspects-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.leave-confirm {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.leave-confirm p {
+  margin: 0 0 10px;
+}
+
+.leave-confirm-actions {
+  display: flex;
+  gap: 10px;
+}

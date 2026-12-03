@@ -55,6 +55,8 @@ function shape(required, optional = {}) {
 
 const gameNumber = intIn(1, 1_000_000);
 const source = oneOf("manual", "fill4");
+// rematch only: "repeat" = started from the previous game's choices.
+const rematchSource = oneOf("manual", "fill4", "repeat");
 const layer = oneOf("pair", "trie", "places");
 const fillContext = oneOf("pairing", "create");
 
@@ -108,9 +110,11 @@ export const EVENT_TYPES = Object.freeze({
     }),
     anonymize: anonymizeGameFinished,
   },
+  // schema_v 2 (2026-12-03): source enum widened with "repeat". Fields
+  // unchanged — additive evolution.
   rematch: {
-    schema_v: 1,
-    validate: shape({ game_number: gameNumber, choice_count: intIn(1, 16), source }),
+    schema_v: 2,
+    validate: shape({ game_number: gameNumber, choice_count: intIn(1, 16), source: rematchSource }),
   },
   push_sent: {
     schema_v: 1,

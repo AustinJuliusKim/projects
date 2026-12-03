@@ -184,7 +184,7 @@ export async function handler(event) {
       case "eliminate":
         return reply(200, await doEliminate(body));
       case "rematch":
-        return reply(200, await doRematch(body, user));
+        return reply(200, await doRematch(body));
       case "subscribe":
         return reply(200, await doSubscribe(body));
       case "linkClick":
@@ -317,8 +317,13 @@ function escapeHtml(s) {
 
 // How the 4 choices were produced, for event payloads. Clients report
 // "fill4" when the AI filled the form; anything else counts as manual.
+// Rematches may also report "repeat" (form prefilled from the last game's
+// choices); game_created never does, so it uses choiceSource directly.
 function choiceSource(body) {
   return body.source === "fill4" ? "fill4" : "manual";
+}
+function rematchSource(body) {
+  return body.source === "repeat" ? "repeat" : choiceSource(body);
 }
 
 // Best-effort standalone event write for emitters with no pairing
@@ -581,16 +586,12 @@ function archivePut(pairing, pairingId, summary) {
   return { Put: { TableName: TABLE, Item: item } };
 }
 
-async function doRematch(body, user) {
+// Either seat may start the next game once the current one is complete; the
+// starter's partner still cuts first (createGame). nextStarter is kept only
+// as bookkeeping for who started last.
+async function doRematch(body) {
   const { role, choices } = body;
-  // Premium perk: a signed-in premium caller may start the next game out of
-  // turn. Checked up front (one USER# read, signed-in callers only) because
-  // the mutate callback must stay sync.
-  const premiumBypass = user ? isPremium((await loadUser(user.sub)) ?? {}) : false;
   const { pairing, replay } = await mutatePairing(body, (pairing) => {
-    if (role !== pairing.nextStarter && !premiumBypass) {
-      throw new HttpError(409, "It's not your turn to start.", "NOT_YOUR_TURN_TO_START");
-    }
     if (pairing.game.status !== "complete") {
       throw new HttpError(409, "Finish the current game first.", "GAME_IN_PROGRESS");
     }
@@ -607,7 +608,7 @@ async function doRematch(body, user) {
         payload: {
           game_number: pairing.gameNumber,
           choice_count: pairing.game.choices.length,
-          source: choiceSource(body),
+          source: rematchSource(body),
         },
       })
     ),
@@ -617,7 +618,7 @@ async function doRematch(body, user) {
   if (!replay) {
     await pushTo(pairing, otherRole(role), {
       title: "You've got new Choices 🎲",
-      body: `Player ${role} picked 4 fresh ones. You cut first.`,
+      body: `Player ${role} started a new game. You cut first.`,
       url: "/",
     }, "rematch");
   }
@@ -1487,6 +1488,9 @@ function publicState(pairing) {
       turn: pairing.game.turn,
       status: pairing.game.status,
       winnerIndex: pairing.game.winnerIndex,
+      // Epoch ms the game completed; absent on games finished before this
+      // field existed (clients treat missing as stale).
+      completedAt: pairing.game.completedAt ?? null,
     },
   };
 }

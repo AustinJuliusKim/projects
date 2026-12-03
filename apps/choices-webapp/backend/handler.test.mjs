@@ -178,7 +178,7 @@ test("rematch commits its outbox event with the new game", async () => {
   assert.deepEqual(ev.payload, { game_number: 2, choice_count: 4, source: "manual" });
 });
 
-// Premium perk: only a signed-in premium caller may rematch out of turn.
+// Either seat may start the next game once the current one is complete.
 // (completedPairing helper is declared with the link-click tests below.)
 const outOfTurnRematch = {
   action: "rematch",
@@ -188,7 +188,7 @@ const outOfTurnRematch = {
   choices: ["Thai", "Pho", "BBQ", "Deli"],
 };
 
-test("out-of-turn rematch is rejected for guests and free accounts", async () => {
+test("rematch is allowed for the non-nextStarter seat, guest or free", async () => {
   ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: completedPairing() });
   ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({
@@ -197,36 +197,44 @@ test("out-of-turn rematch is rejected for guests and free accounts", async () =>
   ddbMock.on(TransactWriteCommand).resolves({});
 
   const guest = await handler(postEvent(outOfTurnRematch));
-  assert.equal(guest.statusCode, 409);
-  assert.equal(JSON.parse(guest.body).code, "NOT_YOUR_TURN_TO_START");
+  assert.equal(guest.statusCode, 200);
+  const state = JSON.parse(guest.body).state;
+  assert.equal(state.gameNumber, 2);
+  // The restarter deals, the opponent cuts first and starts next.
+  assert.equal(state.game.startedBy, "A");
+  assert.equal(state.game.turn, "B");
+  assert.equal(state.nextStarter, "B");
 
+  // The mock hands back the same (mutated) item; give the free caller a fresh one.
+  ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: completedPairing() });
   const free = await handler(
     postEvent(outOfTurnRematch, { authorization: "Bearer good-token" })
   );
-  assert.equal(free.statusCode, 409);
-  assert.equal(JSON.parse(free.body).code, "NOT_YOUR_TURN_TO_START");
+  assert.equal(free.statusCode, 200);
 });
 
-test("out-of-turn rematch succeeds for a signed-in premium caller", async () => {
+test("rematch source repeat reaches the event; unknown sources fall back to manual", async () => {
   ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: completedPairing() });
-  ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({
-    Item: { pk: "USER#u-1", premium: { status: "active" } },
-  });
   ddbMock.on(TransactWriteCommand).resolves({});
 
-  const res = await handler(
-    postEvent(outOfTurnRematch, { authorization: "Bearer good-token" })
-  );
-  assert.equal(res.statusCode, 200);
-  const state = JSON.parse(res.body).state;
-  assert.equal(state.gameNumber, 2);
-  // Starter logic is unchanged: the restarter deals, the opponent is next.
-  assert.equal(state.game.startedBy, "A");
-  assert.equal(state.nextStarter, "B");
+  const sourceOf = async (source) => {
+    ddbMock.resetHistory();
+    ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: completedPairing() });
+    const res = await handler(postEvent({ ...outOfTurnRematch, source }));
+    assert.equal(res.statusCode, 200);
+    const calls = ddbMock.commandCalls(TransactWriteCommand);
+    const ev = calls[0].args[0].input.TransactItems.map((t) => t.Put?.Item).find(
+      (i) => i?.type === "rematch"
+    );
+    return ev.payload.source;
+  };
+  assert.equal(await sourceOf("repeat"), "repeat");
+  assert.equal(await sourceOf("fill4"), "fill4");
+  assert.equal(await sourceOf("bogus"), "manual");
 });
 
-test("premium never bypasses the game-must-be-complete check", async () => {
+test("rematch on an active game is rejected (GAME_IN_PROGRESS)", async () => {
   ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: pairingItem() });
   ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({
@@ -252,6 +260,7 @@ test("GET getState works and never exposes the code", async () => {
   assert.equal(data.state.code, undefined); // cache-safety invariant
   assert.equal(data.state.gameNumber, 1);
   assert.equal(data.state.bothJoined, true);
+  assert.equal(data.state.game.completedAt, null); // active game
 });
 
 test("GET only routes getState", async () => {

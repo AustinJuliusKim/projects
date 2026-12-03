@@ -48,6 +48,12 @@ export const FLAG_DEFS = Object.freeze({
     type: "release",
     public: true,
   },
+  release_replay_loop: {
+    default: false,
+    description: "Paired replay loop UI: Play again on the winner screen for both players, prefilled play-again hub, stale-return hub, Leave moved to Settings.",
+    type: "release",
+    public: true,
+  },
 });
 
 // Injected I/O (house style: node:test has no ergonomic ESM mocking).

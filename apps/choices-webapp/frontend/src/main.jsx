@@ -63,7 +63,7 @@ function App() {
       return <PremiumView />;
     }
     if (hash.startsWith("#/settings")) {
-      return <SettingsView />;
+      return <SettingsView identity={identity} onLeave={() => setIdentity(loadIdentity())} />;
     }
 
     // Cancel-subscription page (the Cutty plea), reached from the Premium
@@ -101,7 +101,14 @@ function App() {
 
     // If we already have an identity, we're in the game — ignore entry hashes.
     if (identity) {
-      return <PlayView identity={identity} onLeave={() => setIdentity(loadIdentity())} />;
+      // "#/?new=1" (History "+") asks PlayView for the play-again hub.
+      return (
+        <PlayView
+          identity={identity}
+          wantsNew={hash.startsWith("#/?new=1")}
+          onLeave={() => setIdentity(loadIdentity())}
+        />
+      );
     }
 
     if (hash.startsWith("#/create")) {

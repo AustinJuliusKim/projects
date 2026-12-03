@@ -18,7 +18,7 @@ const MIN_QUERY = 2;
 // billing session).
 // trackOpts ({ pairingId, role, token }) scopes suggestion beacons to the
 // pairing when one exists (rematch form); absent on the create screen.
-export default function ChoiceInput({ value, onChange, placeholder, pairEntries = [], trackOpts = null }) {
+export default function ChoiceInput({ value, onChange, placeholder, pairEntries = [], trackOpts = null, highlight: slotHighlight = false, autoFocus = false }) {
   const [placesResults, setPlacesResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
@@ -63,8 +63,15 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
     return () => clearTimeout(timer);
   }, [value, open, geo]);
 
+  // A programmatic autofocus (play-again hub) must not pop the dropdown over
+  // the usual-suspects chips; the first real keystroke/refocus opens it.
+  const skipOpenRef = useRef(autoFocus);
   function onFocus() {
     if (!sessionRef.current) sessionRef.current = crypto.randomUUID();
+    if (skipOpenRef.current) {
+      skipOpenRef.current = false;
+      return;
+    }
     setOpen(true);
   }
 
@@ -105,12 +112,14 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
   return (
     <div className="choice-input-wrap">
       <input
-        className="choice-input"
+        className={`choice-input${slotHighlight ? " is-new-slot" : ""}`}
+        autoFocus={autoFocus}
         value={value}
         placeholder={placeholder}
         maxLength={60}
         onChange={(e) => {
           setHighlight(-1);
+          setOpen(true);
           onChange(e.target.value);
         }}
         onFocus={onFocus}

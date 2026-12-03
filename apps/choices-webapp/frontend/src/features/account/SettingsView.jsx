@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { authEnabled, hasSession, getProfile, signIn, signOut } from "@/lib/auth.js";
 import { invalidateMe } from "@/hooks/useMe.js";
 import Button from "@/components/Button.jsx";
+import { useFlag } from "@/lib/flags.jsx";
+import { clearIdentity } from "@/lib/storage.js";
 
 function ProfileRow() {
   const profile = getProfile();
@@ -31,9 +33,17 @@ function ProfileRow() {
 // where the route renders (installed PWAs have no URL bar to type it). UX
 // only: a tampered local session can conjure the row, but every admin action
 // re-verifies the JWT server-side (assertAdmin / assertFlagAdmin) and 403s.
-export default function SettingsView() {
+export default function SettingsView({ identity = null, onLeave }) {
+  const showLeave = useFlag("release_replay_loop") && !!identity;
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const signedIn = hasSession();
   const isAdmin = Boolean(getProfile()?.groups?.includes("admin"));
+
+  function leavePairing() {
+    clearIdentity();
+    window.location.hash = "#/";
+    if (onLeave) onLeave();
+  }
 
   function onSignOut() {
     invalidateMe();
@@ -91,6 +101,38 @@ export default function SettingsView() {
               Continue with Google
             </Button>
           </div>
+        </div>
+      )}
+
+      {showLeave && (
+        <div className="settings-group">
+          <button
+            type="button"
+            className="settings-row"
+            aria-expanded={confirmLeave}
+            onClick={() => setConfirmLeave((v) => !v)}
+          >
+            Leave this pairing
+            <span className="settings-chevron" aria-hidden="true">
+              ›
+            </span>
+          </button>
+          {confirmLeave && (
+            <div className="leave-confirm">
+              <p>
+                This device will leave the pairing. To play with your partner
+                again you will need a new game code.
+              </p>
+              <div className="leave-confirm-actions">
+                <Button variant="ghost" onClick={() => setConfirmLeave(false)}>
+                  Stay
+                </Button>
+                <Button variant="danger" onClick={leavePairing}>
+                  Leave
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
