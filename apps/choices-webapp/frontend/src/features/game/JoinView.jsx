@@ -14,6 +14,8 @@ export default function JoinView({ prefillCode = "", onReady }) {
   const [step, setStep] = useState(prefillCode ? "seat" : "code");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // release_ux_pass: seat whose onlyIfFree claim hit SEAT_TAKEN ("A" | "B").
+  const [taken, setTaken] = useState(null);
 
   // Funnel beacons (bundle A). The code is sent only to `track`, where the
   // server resolves it to a pairing_ref and drops it. join_abandoned is
@@ -42,11 +44,11 @@ export default function JoinView({ prefillCode = "", onReady }) {
     setStep("seat");
   }
 
-  async function claim(seat) {
+  async function claim(seat, { onlyIfFree = false } = {}) {
     setError(null);
     setBusy(true);
     try {
-      const res = await claimSeat(code.trim(), seat);
+      const res = await claimSeat(code.trim(), seat, { onlyIfFree });
       claimedRef.current = true;
       saveIdentity({ pairingId: res.pairingId, role: seat, token: res.token, code: res.code });
       if (pushSupported()) {
@@ -54,8 +56,12 @@ export default function JoinView({ prefillCode = "", onReady }) {
       }
       if (onReady) onReady();
     } catch (err) {
-      setError(err.message);
       setBusy(false);
+      if (err.code === "SEAT_TAKEN") {
+        setTaken(seat);
+        return;
+      }
+      setError(err.message);
       // On an invalid code, send the user back to fix it.
       if (err.code === "INVALID_CODE") setStep("code");
     }
@@ -71,17 +77,51 @@ export default function JoinView({ prefillCode = "", onReady }) {
           Code <strong>{code.trim().toUpperCase()}</strong>
         </p>
 
-        <Button variant="primary" onClick={() => claim("B")} busy={busy}>
-          Join game
-        </Button>
+        {taken ? (
+          <>
+            <p>
+              {taken === "B"
+                ? "This game already has a second player."
+                : "This game's creator is already signed in on another device."}
+            </p>
+            {taken === "B" ? (
+              <>
+                <Button variant="ghost" onClick={() => claim("B")} busy={busy}>
+                  Take over on this device
+                </Button>
+                <Button variant="ghost" onClick={() => claim("A", { onlyIfFree: true })} busy={busy}>
+                  I created this game
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => claim("A")} busy={busy}>
+                Take over as the creator on this device
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button variant="primary" onClick={() => claim("B", { onlyIfFree: true })} busy={busy}>
+            Join game
+          </Button>
+        )}
         {error && <p className="error">{error}</p>}
         <div className="join-secondary">
-          <Button variant="link" onClick={() => setStep("code")} busy={busy} icon={ArrowLeft}>
+          <Button
+            variant="link"
+            onClick={() => {
+              setTaken(null);
+              setStep("code");
+            }}
+            busy={busy}
+            icon={ArrowLeft}
+          >
             Change code
           </Button>
-          <Button variant="link" onClick={() => claim("A")} busy={busy}>
-            I created this game
-          </Button>
+          {!taken && (
+            <Button variant="link" onClick={() => claim("A", { onlyIfFree: true })} busy={busy}>
+              I created this game
+            </Button>
+          )}
         </div>
       </div>
     );

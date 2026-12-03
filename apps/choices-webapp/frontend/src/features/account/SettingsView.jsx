@@ -119,7 +119,7 @@ export default function SettingsView({ identity = null, onLeave }) {
             <button
               type="button"
               className="settings-row"
-              aria-label="Copy game code"
+              aria-label={`Copy game code ${pairingCode}`}
               onClick={() => copy(pairingCode)}
             >
               <span>

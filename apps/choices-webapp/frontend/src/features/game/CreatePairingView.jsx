@@ -15,7 +15,10 @@ import Button from "@/components/Button.jsx";
 export default function CreatePairingView({ onReady }) {
   const uxPass = useFlag("release_ux_pass");
   const [choices, setChoices] = useState(["", "", "", ""]);
-  const [created, setCreated] = useState(null); // { pairingId, code }
+  // { pairingId, code, ux } — ux records the flow chosen at submit time so a
+  // late flag hydration can't flip the branch under an existing pairing.
+  const [created, setCreated] = useState(null);
+  const [claimFailed, setClaimFailed] = useState(false);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [premiumInterest, setPremiumInterest] = useState(false);
@@ -49,6 +52,7 @@ export default function CreatePairingView({ onReady }) {
       if (onReady) onReady();
     } catch (err) {
       setError(err.message);
+      setClaimFailed(true);
       setBusy(false);
     }
   }
@@ -69,12 +73,12 @@ export default function CreatePairingView({ onReady }) {
       return;
     }
     if (uxPass) {
-      setCreated({ pairingId: res.pairingId, code: res.code });
+      setCreated({ pairingId: res.pairingId, code: res.code, ux: true });
       await claimAndEnter(res.code);
       return;
     }
     // No identity yet — the creator claims the Host seat below.
-    setCreated({ pairingId: res.pairingId, code: res.code });
+    setCreated({ pairingId: res.pairingId, code: res.code, ux: false });
     setBusy(false);
   }
 
@@ -101,15 +105,15 @@ export default function CreatePairingView({ onReady }) {
     }
   }
 
-  if (created && uxPass && error) {
-    // The claim failed (success unmounts this view). While a retry is in
-    // flight the error clears and the form below shows its busy state.
+  if (created?.ux && claimFailed) {
+    // The claim failed (success unmounts this view). claimFailed stays set
+    // until a retry succeeds, so the screen holds while "Opening…" shows.
     return (
       <div className="container">
         <h1>Almost there</h1>
         <p className="muted">
-          Your game is ready, but we couldn't open it on this device. Your
-          code is saved — try again.
+          Your game was created, but we couldn't open it on this device. Keep
+          this code and try again.
         </p>
         <div className="code-display">{created.code}</div>
         {error && <p className="error">{error}</p>}
@@ -120,7 +124,7 @@ export default function CreatePairingView({ onReady }) {
     );
   }
 
-  if (created && !uxPass) {
+  if (created && !created.ux) {
     return (
       <div className="container">
         <h1>Game created</h1>

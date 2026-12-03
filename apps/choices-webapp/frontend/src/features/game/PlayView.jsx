@@ -444,7 +444,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
         <h1>Signed out</h1>
         <p className="muted">
           {uxPass
-            ? "Your seat was claimed on another device. Re-enter the game code to take it back."
+            ? "This seat was taken over on another device. Re-enter the game code to take it back."
             : "This player seat was claimed on another device. Re-enter the code to take it back, or join as the other player."}
         </p>
         <Button variant="primary" onClick={leaveGame}>
@@ -539,7 +539,11 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   return (
     <div className="container">
       <h1 key={complete ? "won" : "play"} className="fade-swap">
-        {complete ? "Dinner's decided" : "Cut a choice"}
+        {complete
+          ? "Dinner's decided"
+          : uxPass && !state.bothJoined
+            ? "Invite your partner"
+            : "Cut a choice"}
       </h1>
 
       {!state.bothJoined &&

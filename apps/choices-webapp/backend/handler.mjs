@@ -398,6 +398,11 @@ async function doClaimSeat(body, user) {
   for (let attempt = 0; ; attempt++) {
     const pairing = await loadPairing(codeRes.Item.pairingId);
     const firstClaim = (seat === "A" ? pairing.tokenA : pairing.tokenB) == null;
+    // Opt-in guard: refuse to bump an occupied seat. Runs on every attempt,
+    // so a lost version race reloads and re-checks before any write.
+    if (body.onlyIfFree === true && !firstClaim) {
+      throw new HttpError(409, "That seat is already taken.", "SEAT_TAKEN");
+    }
     const wasFirstBClaim = seat === "B" && firstClaim;
     const token = randomUUID();
     // Claiming defines the seat's identity: a signed-in claim links the seat
