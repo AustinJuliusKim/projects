@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { createCheckoutSession, createPortalSession, track } from "@/lib/api.js";
 import { hasSession, signIn } from "@/lib/auth.js";
 import { useMe } from "@/hooks/useMe.js";
@@ -82,7 +83,7 @@ export default function PremiumView() {
         <h1>Premium</h1>
         <div className="premium-badge">
           <span className="premium-badge-crest" aria-hidden="true">
-            ✨
+            <Sparkles size={22} strokeWidth={1.8} />
           </span>
           <div className="premium-badge-body">
             <div className="premium-badge-title">Premium</div>
@@ -123,7 +124,8 @@ export default function PremiumView() {
     <div className="container">
       <h1>Premium</h1>
       <p>
-        ✨ <strong>Go Premium</strong> — your full streak, complete history,
+        <Sparkles className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+        <strong>Go Premium</strong> — your full streak, complete history,
         near-me suggestions, and dealing the next 4 without waiting your turn.
       </p>
 

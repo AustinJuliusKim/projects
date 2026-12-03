@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Coffee, Croissant, Sparkles } from "lucide-react";
 import { isNative } from "@/lib/platform.js";
 import Button from "@/components/Button.jsx";
 
@@ -12,14 +13,14 @@ import Button from "@/components/Button.jsx";
 const TIP_LINKS = [
   {
     id: "tip-venmo",
-    emoji: "☕",
+    Icon: Coffee,
     label: "Coffee me",
     via: "Venmo",
     url: import.meta.env.VITE_TIP_VENMO_URL || "",
   },
   {
     id: "tip-stripe",
-    emoji: "🥐",
+    Icon: Croissant,
     label: "Thanks a latte",
     via: "Card",
     url: import.meta.env.VITE_TIP_STRIPE_URL || "",
@@ -48,7 +49,8 @@ export default function TipJar({ compact = false, lead, onTip }) {
           rel="noopener noreferrer"
           onClick={() => onTip && onTip(l.id)}
         >
-          <span aria-hidden="true">{l.emoji}</span> {l.label}
+          <l.Icon className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          {l.label}
           <span className="tip-btn-via">{l.via}</span>
         </a>
       ))}
@@ -67,7 +69,7 @@ export default function TipJar({ compact = false, lead, onTip }) {
     <div className="tip-jar">
       <p className="muted">
         Choices is free, ad-free, and built by one person — a tip helps cover
-        the servers. ☕
+        the servers.
       </p>
       <p className="tip-line">{links}</p>
     </div>
@@ -82,7 +84,7 @@ export function PremiumTease({ onInterest }) {
   const [noted, setNoted] = useState(false);
 
   if (noted) {
-    return <p className="premium-tease muted">Thanks — noted! 🙌</p>;
+    return <p className="premium-tease muted">Thanks — noted!</p>;
   }
   return (
     <p className="premium-tease muted">
@@ -93,7 +95,8 @@ export function PremiumTease({ onInterest }) {
           if (onInterest) onInterest();
         }}
       >
-        ✨ Premium — bigger games &amp; themes, coming soon
+        <Sparkles className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+        Premium — bigger games &amp; themes, coming soon
       </Button>
     </p>
   );

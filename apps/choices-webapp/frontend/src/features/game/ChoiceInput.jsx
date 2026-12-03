@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { placesSuggest, placeDetails, track } from "@/lib/api.js";
 import { rankSuggestions, suggestionLayersToReport } from "@/features/game/suggest.js";
 import { useNearMe } from "@/features/places/nearMeStore.js";
@@ -139,7 +140,9 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
             setPlacesResults([]);
           }}
         >
-          <span className="choice-clear-glyph" aria-hidden="true">✕</span>
+          <span className="choice-clear-glyph" aria-hidden="true">
+            <X size={11} strokeWidth={3} />
+          </span>
         </button>
       )}
       {suggestions.length > 0 && (

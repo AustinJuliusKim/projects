@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Flame, Trophy } from "lucide-react";
 import { track } from "@/lib/api.js";
 import { authEnabled, hasSession, signIn } from "@/lib/auth.js";
 import { useMe } from "@/hooks/useMe.js";
@@ -91,12 +92,17 @@ export default function HistoryView() {
             </div>
             {me.stats.streakLocked ? (
               <div className="stat-card locked">
-                <div className="stat-value">🔥</div>
+                <div className="stat-value">
+                  <Flame className="ico-inline" size={26} strokeWidth={1.8} aria-hidden="true" />
+                </div>
                 <div className="stat-label">streak — Premium</div>
               </div>
             ) : (
               <div className="stat-card">
-                <div className="stat-value">🔥 {me.stats.currentStreak}</div>
+                <div className="stat-value">
+                  <Flame className="ico-inline" size={26} strokeWidth={1.8} aria-hidden="true" />
+                  {me.stats.currentStreak}
+                </div>
                 <div className="stat-label">
                   day streak (best {me.stats.bestStreak})
                 </div>
@@ -144,7 +150,10 @@ export default function HistoryView() {
               <ul>
                 {recentPageItems.map((g) => (
                   <li key={`${g.pairingId}#${g.number}`}>
-                    <span>🏆 {g.winnerLabel}</span>
+                    <span>
+                      <Trophy className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+                      {g.winnerLabel}
+                    </span>
                     <span className="muted">
                       {new Date(g.completedAt).toLocaleDateString()}
                     </span>

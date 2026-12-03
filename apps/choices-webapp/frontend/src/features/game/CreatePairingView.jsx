@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { Share2 } from "lucide-react";
 import { createPairing, claimSeat, linkClick, fillMyFour } from "@/lib/api.js";
 import { hasSession } from "@/lib/auth.js";
 import { saveIdentity } from "@/lib/storage.js";
@@ -75,7 +76,7 @@ export default function CreatePairingView({ onReady }) {
   if (created) {
     return (
       <div className="container">
-        <h1>Game created 🎉</h1>
+        <h1>Game created</h1>
         <p className="muted">
           Give them Choices: share this code. They tap “Enter a game code,”
           pick “I was invited,” and cut first.
@@ -83,8 +84,8 @@ export default function CreatePairingView({ onReady }) {
 
         <div className="code-display">{created.code}</div>
 
-        <Button onClick={() => shareInvite(created.code)}>
-          📤 Share invite
+        <Button onClick={() => shareInvite(created.code)} icon={Share2}>
+          Share invite
         </Button>
         <Button variant="primary" onClick={onContinueAsHost} busy={busy}>
           {busy ? "Setting up…" : "Continue as Host →"}

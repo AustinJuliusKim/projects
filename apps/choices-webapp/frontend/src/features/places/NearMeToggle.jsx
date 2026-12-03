@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { MapPin } from "lucide-react";
 import { useNearMe, disableNearMe, requestNearMe, initNearMe } from "@/features/places/nearMeStore.js";
 import { getProfile } from "@/lib/auth.js";
 import { readStreak } from "@/lib/streakCache.js";
@@ -35,7 +36,7 @@ export default function NearMeToggle() {
           window.location.hash = "#/premium";
         }}
       >
-        📍
+        <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
       </button>
     );
   }
@@ -50,7 +51,7 @@ export default function NearMeToggle() {
       title="Near me"
       onClick={() => (active ? disableNearMe() : requestNearMe())}
     >
-      📍
+      <MapPin size={20} strokeWidth={1.8} aria-hidden="true" />
     </button>
   );
 }

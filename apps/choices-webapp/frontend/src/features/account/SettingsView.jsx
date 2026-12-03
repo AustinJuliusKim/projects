@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { authEnabled, hasSession, getProfile, signIn, signOut } from "@/lib/auth.js";
 import { invalidateMe } from "@/hooks/useMe.js";
 import Button from "@/components/Button.jsx";
@@ -73,7 +74,10 @@ export default function SettingsView({ identity = null, onLeave }) {
           </div>
           <div className="settings-group">
             <a className="settings-row" href="#/premium">
-              ✨ Premium
+              <span>
+                <Sparkles className="ico-inline" size={18} strokeWidth={1.8} aria-hidden="true" />
+                Premium
+              </span>
               <span className="settings-chevron" aria-hidden="true">
                 ›
               </span>
@@ -136,7 +140,7 @@ export default function SettingsView({ identity = null, onLeave }) {
         </div>
       )}
 
-      <p className="muted">Choices · built by one person 🦝</p>
+      <p className="muted">Choices · built by one person</p>
     </div>
   );
 }

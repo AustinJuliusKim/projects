@@ -1,4 +1,5 @@
 import React from "react";
+import { Dices, ArrowLeft } from "lucide-react";
 import ChoiceInput from "@/features/game/ChoiceInput.jsx";
 import FillMyFour from "@/features/game/FillMyFour.jsx";
 import Button from "@/components/Button.jsx";
@@ -55,7 +56,7 @@ export default function NewGameScreen({
         </>
       ) : (
         <>
-          <h1>New game 🎲</h1>
+          <h1>New game</h1>
           <p className="muted">Pick new choices. Player {other} cuts first.</p>
         </>
       )}
@@ -122,15 +123,20 @@ export default function NewGameScreen({
             variant="primary"
             type="submit"
             busy={busy}
+            icon={busy ? undefined : Dices}
             disabled={choices.some((c) => !c.trim())}
           >
-            {busy ? "Starting…" : hub ? "Start game" : "🎲 Start new game"}
+            {busy ? "Starting…" : hub ? "Start game" : "Start new game"}
           </Button>
         </div>
       </form>
       <div className="footer">
-        <Button variant="ghost" onClick={onBack}>
-          {hub?.autoOpened ? "See last result" : "← Back to results"}
+        <Button
+          variant="ghost"
+          onClick={onBack}
+          icon={hub?.autoOpened ? undefined : ArrowLeft}
+        >
+          {hub?.autoOpened ? "See last result" : "Back to results"}
         </Button>
       </div>
     </div>

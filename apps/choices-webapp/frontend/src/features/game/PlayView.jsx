@@ -21,6 +21,7 @@ import Button from "@/components/Button.jsx";
 import { clearIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported, isIosSafari, isStandalone } from "@/lib/push.js";
 import { isNative } from "@/lib/platform.js";
+import { Smartphone } from "lucide-react";
 
 // Adaptive polling (foreground fallback; push is primary). The interval
 // tracks how hot the game is; hidden tabs stop polling entirely and refetch
@@ -499,7 +500,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
   return (
     <div className="container">
       <h1 key={complete ? "won" : "play"} className="fade-swap">
-        {complete ? "Dinner's decided 🏆" : "Cut a choice"}
+        {complete ? "Dinner's decided" : "Cut a choice"}
       </h1>
 
       {!state.bothJoined &&
@@ -516,7 +517,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
       {!complete && state.bothJoined && (
         <div className={`banner ${myTurn ? "your-turn" : "waiting"}`}>
           {myTurn
-            ? "Your move. Cut one. 😏"
+            ? "Your move. Cut one."
             : `Waiting on player ${game.turn} to cut…`}
         </div>
       )}
@@ -591,7 +592,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
           {authEnabled && (
             <p className="upsell-line">
               <a href="#/premium" onClick={() => reportLinkClick("premium-interest")}>
-                Or skip the wait — premium players deal the next 4 ⚡
+                Or skip the wait — premium players deal the next 4
               </a>
             </p>
           )}
@@ -600,7 +601,8 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
 
       {isIosSafari() && !isStandalone() && (
         <p className="hint">
-          📲 On iPhone? Tap Share → <strong>Add to Home Screen</strong>, then open
+          <Smartphone className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          On iPhone? Tap Share → <strong>Add to Home Screen</strong>, then open
           the app from your Home Screen so you get a buzz when it's your turn.
         </p>
       )}

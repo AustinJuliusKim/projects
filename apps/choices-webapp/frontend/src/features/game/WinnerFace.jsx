@@ -1,4 +1,5 @@
 import React from "react";
+import { Flame, Share2, RotateCcw } from "lucide-react";
 import { PLATFORMS } from "@/features/game/affiliates.js";
 import TipJar from "@/features/premium/support.jsx";
 import Button from "@/components/Button.jsx";
@@ -25,9 +26,15 @@ function WinnerAccountLine() {
   return (
     <p className="tip-line muted">
       {me.stats.streakLocked ? (
-        <a href="#/premium">🔥 Streak — unlock with Premium</a>
+        <a href="#/premium">
+          <Flame className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          Streak — unlock with Premium
+        </a>
       ) : (
-        <>🔥 {me.stats.currentStreak}-day streak</>
+        <>
+          <Flame className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          {me.stats.currentStreak}-day streak
+        </>
       )}
     </p>
   );
@@ -99,10 +106,12 @@ export default function WinnerFace({
       </p>
       <div className="reveal" style={{ "--d": "850ms" }}>
         <div className="reveal-actions">
-          <Button onClick={onShare}>📸 Share the reveal</Button>
+          <Button onClick={onShare} icon={Share2}>
+            Share the reveal
+          </Button>
           {!replayLoop && iCanRematch && (
-            <Button variant="primary" onClick={onStartNewGame}>
-              🔄 Start a new game
+            <Button variant="primary" onClick={onStartNewGame} icon={RotateCcw}>
+              Start a new game
             </Button>
           )}
         </div>

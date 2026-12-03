@@ -69,7 +69,9 @@ export default function OnboardingOverlay({ surface, onDismiss }) {
         </div>
         <div key={current.id} className="fade-swap">
           <div className="onboard-art" aria-hidden="true">
-            {current.art}
+            {current.art.map((Art, i) => (
+              <Art key={i} size={40} strokeWidth={1.6} />
+            ))}
           </div>
           <h2 className="onboard-title" id={titleId}>
             {current.title}

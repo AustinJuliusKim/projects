@@ -8,7 +8,7 @@ export default function IosInstallHint() {
   if (!isIosSafari() || isStandalone()) return null;
   return (
     <div className="ios-hint">
-      <strong>📲 On iPhone — install first</strong>
+      <strong>On iPhone — install first</strong>
       <ol>
         <li>Tap the <strong>Share</strong> icon below</li>
         <li>Choose <strong>Add to Home Screen</strong></li>

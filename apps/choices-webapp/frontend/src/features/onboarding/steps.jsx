@@ -1,4 +1,5 @@
 import React from "react";
+import { Soup, Pizza, Fish, PenLine, Scissors, Trophy } from "lucide-react";
 import { authEnabled } from "@/lib/auth.js";
 import { ICONS } from "@/components/BottomNav.jsx";
 
@@ -31,31 +32,31 @@ export function NavPeek() {
 }
 
 // Copy per Growth Plan §9: the verb is "cut", the tease targets the
-// indecision (never the partner), ≤1 emoji per line.
+// indecision (never the partner), icons, not emoji, for art.
 export const STEPS = [
   {
     id: "concept",
-    art: "🍜🌮🍕🍣",
+    art: [Soup, Pizza, Fish],
     title: "You've got Choices",
     body: "4 choices. Cut them down. 1 winner. No blame, no apathy.",
   },
   {
     id: "create",
-    art: "✍️",
+    art: [PenLine],
     title: "Give them Choices",
     body:
       "Type 3–8 things you'd actually eat. You get a code like PLUM-42 — send it to whoever's being indecisive.",
   },
   {
     id: "cut",
-    art: "✂️",
+    art: [Scissors],
     title: "Take turns cutting",
     body:
-      "They cut first, then you, back and forth. Every cut is one less thing to argue about. \u{1F60F}",
+      "They cut first, then you, back and forth. Every cut is one less thing to argue about.",
   },
   {
     id: "winner",
-    art: "🏆",
+    art: [Trophy],
     title: "Last dish standing wins",
     body: "Whatever survives is dinner. Nobody picked it, so nobody's to blame.",
     navpeek: true,
@@ -64,8 +65,8 @@ export const STEPS = [
 
 export const CONDENSED_STEP = {
   id: "condensed",
-  art: "✂️",
+  art: [Scissors],
   title: "How this works",
   body:
-    "Someone gave you Choices. Cut one at a time — last dish standing wins. \u{1F60F}",
+    "Someone gave you Choices. Cut one at a time — last dish standing wins.",
 };

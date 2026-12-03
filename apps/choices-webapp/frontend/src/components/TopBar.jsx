@@ -1,4 +1,5 @@
 import React from "react";
+import { ArrowLeft } from "lucide-react";
 import NearMeToggle from "@/features/places/NearMeToggle.jsx";
 import { activeTab } from "@/components/BottomNav.jsx";
 
@@ -40,7 +41,7 @@ export default function TopBar({ hash, hasIdentity }) {
             supplies the keyboard ring. */}
         {back && (
           <a className="topbar-back" href={back} aria-label="Back">
-            ←
+            <ArrowLeft size={20} strokeWidth={1.8} aria-hidden="true" />
           </a>
         )}
         <div className="topbar-brand">
