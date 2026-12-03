@@ -4,6 +4,15 @@ import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { getState, eliminate, rematch, linkClick, getPairHistory, fillMyFour, track } from "@/lib/api.js";
 import { authEnabled } from "@/lib/auth.js";
 import { useMe } from "@/hooks/useMe.js";
+import { useFlag, useFlagsHydrated } from "@/lib/flags.jsx";
+import {
+  isStaleCompletion,
+  hubDismissKey,
+  prefillChoices,
+  usualSuspects,
+  applyChip,
+  rematchSource,
+} from "@/lib/replayCore.mjs";
 import PlayViewSkeleton from "@/features/game/PlayViewSkeleton.jsx";
 import { drawRevealCard } from "@/features/game/revealCard.js";
 import WinnerFace from "@/features/game/WinnerFace.jsx";
@@ -13,6 +22,7 @@ import Button from "@/components/Button.jsx";
 import { clearIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported, isIosSafari, isStandalone } from "@/lib/push.js";
 import { isNative } from "@/lib/platform.js";
+import { Smartphone } from "lucide-react";
 
 // Adaptive polling (foreground fallback; push is primary). The interval
 // tracks how hot the game is; hidden tabs stop polling entirely and refetch
@@ -24,7 +34,9 @@ const POLL_MS = {
 };
 const POLL_ERROR_MAX_MS = 60000;
 
-export default function PlayView({ identity, onLeave }) {
+// wantsNew: the "#/?new=1" entry (History "+"). Lands on the play-again hub
+// when the game is complete; an active game just shows the board.
+export default function PlayView({ identity, onLeave, wantsNew = false }) {
   const { pairingId, role, token } = identity;
   const [state, setState] = useState(null);
   const [error, setError] = useState(null);
@@ -33,22 +45,32 @@ export default function PlayView({ identity, onLeave }) {
   const [pushPrompted, setPushPrompted] = useState(false);
   const [rematchChoices, setRematchChoices] = useState(["", "", "", ""]);
 
-  // Premium perk: signed-in premium players may start the next game out of
-  // turn, so the rematch form needs the account's premium status. Shares the
-  // getMe cache with every other view — guests never grow an auth call.
-  const { me: meForPremium } = useMe();
-  const premium = ["active", "past_due"].includes(meForPremium?.premium?.status);
+  // Premium status gates the legacy (flag-off) UI; the replay-loop hub reads
+  // the streak from the same cache. Shares the getMe cache with every other
+  // view — guests never grow an auth call.
+  const replayLoop = useFlag("release_replay_loop");
+  const flagsHydrated = useFlagsHydrated();
+  const { me: meCached } = useMe();
+  const premium = ["active", "past_due"].includes(meCached?.premium?.status);
+  const streak =
+    meCached?.stats && !meCached.stats.streakLocked ? meCached.stats.currentStreak ?? 0 : 0;
 
   // Winner-reveal card flip. `complete` (and `iCanRematch`, which hooks also
   // depend on) is computed before the early returns (hooks rule).
   const complete = state?.game?.status === "complete";
-  const iCanRematch = complete && (state?.nextStarter === role || premium);
+  // Replay loop: either seat may start the next game (backend allows it).
+  const iCanRematch = replayLoop
+    ? complete
+    : complete && (state?.nextStarter === role || premium);
   const sceneRef = useRef(null); // confetti origin
   const prevCompleteRef = useRef(null); // null = no snapshot yet (fresh load)
   const lastWinnerRef = useRef(null); // keeps back face populated during flip-back
   const [animateFlip, setAnimateFlip] = useState(false); // stays false when loading into an already-complete game
   const [settled, setSettled] = useState(false); // post-flip: drop front face from layout
   const [rematchRevealed, setRematchRevealed] = useState(false); // 2nd flip: winner card -> next-game form on the front face
+  const [hubAuto, setHubAuto] = useState(false); // hub opened by the stale-return check, not a tap
+  const seededGameRef = useRef(null); // game number the hub form was last prefilled for
+  const prefillUsedRef = useRef(false); // form still derives from the prefill (not Clear all'd)
 
   useEffect(() => {
     if (state?.game?.status === "active") setAnimateFlip(true);
@@ -103,8 +125,72 @@ export default function PlayView({ identity, onLeave }) {
   // Reset the 2nd-flip state whenever we're not on a completed game (e.g. the
   // next game just started), so the card returns to the board cleanly.
   useEffect(() => {
-    if (!complete) setRematchRevealed(false);
+    if (!complete) {
+      setRematchRevealed(false);
+      setHubAuto(false);
+    }
   }, [complete]);
+
+  // Open the play-again hub, prefilled once per game from last game's
+  // choices minus the winner (Back-to-results round trips keep edits).
+  function openHub({ auto }) {
+    const g = state.game;
+    if (seededGameRef.current !== g.number) {
+      const seed = prefillChoices(g.choices, g.winnerIndex);
+      setRematchChoices(seed.choices);
+      seededGameRef.current = g.number;
+      prefillUsedRef.current = true;
+    }
+    setHubAuto(auto);
+    setRematchRevealed(true);
+  }
+
+  // Fresh-start on return: a complete game that finished > 3h ago (or has no
+  // completedAt) opens on the hub, on load and when the app returns to the
+  // foreground. Evaluated once per such moment so "See last result" sticks.
+  function hubDismissed(gameNumber) {
+    try {
+      return sessionStorage.getItem(hubDismissKey(pairingId, gameNumber)) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function dismissHub() {
+    try {
+      sessionStorage.setItem(hubDismissKey(pairingId, state.game.number), "1");
+    } catch {
+      /* private mode: falls back to reopening */
+    }
+  }
+  const staleCheckRef = useRef(true);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") staleCheckRef.current = true;
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+  useEffect(() => {
+    if (!replayLoop || !state || !staleCheckRef.current) return;
+    staleCheckRef.current = false;
+    if (
+      complete &&
+      isStaleCompletion(state.game.completedAt) &&
+      !hubDismissed(state.game.number)
+    ) {
+      openHub({ auto: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replayLoop, state, complete]);
+
+  // "#/?new=1" (History "+"): hub if the game is complete, else the board.
+  // Strip the hash either way so it can be requested again.
+  useEffect(() => {
+    if (!wantsNew || !state || !flagsHydrated) return; // wait: a cold load must not misread the flag as off
+    if (replayLoop && complete) openHub({ auto: false });
+    window.location.replace("#/");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsNew, state, complete, replayLoop, flagsHydrated]);
 
   // If this device's token was taken over by another device, sign out cleanly.
   function isBumped(err) {
@@ -192,13 +278,14 @@ export default function PlayView({ identity, onLeave }) {
   // poll path.
   const [pairEntries, setPairEntries] = useState([]);
   const histFetchedRef = useRef(false);
+  const formVisible = replayLoop ? complete && rematchRevealed : iCanRematch;
   useEffect(() => {
-    if (!iCanRematch || histFetchedRef.current) return;
+    if (!formVisible || histFetchedRef.current) return;
     histFetchedRef.current = true;
     getPairHistory(pairingId, role, token)
       .then((res) => setPairEntries(res.entries ?? []))
       .catch(() => {});
-  }, [iCanRematch, pairingId, role, token]);
+  }, [formVisible, pairingId, role, token]);
 
   // Offer push once (only meaningful inside an installed app on iOS).
   useEffect(() => {
@@ -241,11 +328,16 @@ export default function PlayView({ identity, onLeave }) {
         role,
         token,
         rematchChoices.map((c) => c.trim()),
-        rematchFilledRef.current ? "fill4" : undefined
+        replayLoop
+          ? rematchSource({ filled: rematchFilledRef.current, seeded: prefillUsedRef.current })
+          : rematchFilledRef.current
+            ? "fill4"
+            : undefined
       );
       setState(res.state);
       setRematchChoices(["", "", "", ""]);
       rematchFilledRef.current = false;
+      prefillUsedRef.current = false;
     } catch (err) {
       if (isBumped(err)) setBumped(true);
       else if (err.code === "GAME_IN_PROGRESS") {
@@ -399,10 +491,25 @@ export default function PlayView({ identity, onLeave }) {
         }
         onClearAll={() => {
           rematchFilledRef.current = false;
+          prefillUsedRef.current = false;
           setRematchChoices(["", "", "", ""]);
         }}
         onSubmit={onRematch}
-        onBack={() => setRematchRevealed(false)}
+        onBack={() => {
+          if (hubAuto) dismissHub();
+          setRematchRevealed(false);
+        }}
+        hub={
+          replayLoop
+            ? {
+                lastWinner: winnerName,
+                streak,
+                chips: usualSuspects(pairEntries, rematchChoices),
+                onChip: (label) => setRematchChoices((cs) => applyChip(cs, label)),
+                autoOpened: hubAuto,
+              }
+            : null
+        }
       />
     );
   }
@@ -413,7 +520,7 @@ export default function PlayView({ identity, onLeave }) {
   return (
     <div className="container">
       <h1 key={complete ? "won" : "play"} className="fade-swap">
-        {complete ? "Dinner's decided 🏆" : "Cut a choice"}
+        {complete ? "Dinner's decided" : "Cut a choice"}
       </h1>
 
       {!state.bothJoined &&
@@ -430,7 +537,7 @@ export default function PlayView({ identity, onLeave }) {
       {!complete && state.bothJoined && (
         <div className={`banner ${myTurn ? "your-turn" : "waiting"}`}>
           {myTurn
-            ? "Your move. Cut one. 😏"
+            ? "Your move. Cut one."
             : `Waiting on player ${game.turn} to cut…`}
         </div>
       )}
@@ -485,10 +592,13 @@ export default function PlayView({ identity, onLeave }) {
               winnerName={winnerName}
               complete={complete}
               iCanRematch={iCanRematch}
+              replayLoop={replayLoop}
               onShare={onShareReveal}
               onPlatformClick={onPlatformClick}
               onTip={reportLinkClick}
-              onStartNewGame={() => setRematchRevealed(true)}
+              onStartNewGame={() =>
+                replayLoop ? openHub({ auto: false }) : setRematchRevealed(true)
+              }
             />
           </div>
         </div>
@@ -496,13 +606,13 @@ export default function PlayView({ identity, onLeave }) {
 
       {error && <p className="error">{error}</p>}
 
-      {complete && !iCanRematch && (
+      {!replayLoop && complete && !iCanRematch && (
         <div className="banner waiting">
           Waiting for player {state.nextStarter} to start the next game…
           {authEnabled && (
             <p className="upsell-line">
               <a href="#/premium" onClick={() => reportLinkClick("premium-interest")}>
-                Or skip the wait — premium players deal the next 4 ⚡
+                Or skip the wait — premium players deal the next 4
               </a>
             </p>
           )}
@@ -511,16 +621,21 @@ export default function PlayView({ identity, onLeave }) {
 
       {isIosSafari() && !isStandalone() && (
         <p className="hint">
-          📲 On iPhone? Tap Share → <strong>Add to Home Screen</strong>, then open
+          <Smartphone className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          On iPhone? Tap Share → <strong>Add to Home Screen</strong>, then open
           the app from your Home Screen so you get a buzz when it's your turn.
         </p>
       )}
 
       <div className="footer">
         <span className="muted">You are Player {role}</span>
-        <Button variant="ghost" onClick={leaveGame}>
-          Leave / switch player
-        </Button>
+        {/* Replay loop: leaving moves to Settings so the in-pairing action
+            is always "Play again". */}
+        {!replayLoop && (
+          <Button variant="ghost" onClick={leaveGame}>
+            Leave / switch player
+          </Button>
+        )}
       </div>
     </div>
   );

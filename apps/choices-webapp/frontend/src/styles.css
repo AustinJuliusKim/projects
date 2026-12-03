@@ -383,6 +383,17 @@ h1 {
   transition: transform 0.1s var(--ease-out);
 }
 
+.btn-ico {
+  vertical-align: -3px;
+  margin-right: 8px;
+}
+
+/* Lucide glyph inside running text (streak lines, hints, tip buttons). */
+.ico-inline {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
 .btn:not(:disabled):active {
   transform: scale(0.97);
 }
@@ -1705,6 +1716,8 @@ button.game-code-line {
 }
 
 .bottom-nav-badge {
+  display: inline-flex;
+  align-items: center;
   position: absolute;
   top: 2px;
   right: 4px;
@@ -1822,6 +1835,10 @@ button.game-code-line {
 }
 
 .onboard-art {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  color: var(--indigo);
   font-size: 2.5rem;
   text-align: center;
   margin: 4px 0 12px;
@@ -1890,4 +1907,51 @@ button.game-code-line {
 /* iOS scrolls the page behind fixed overlays without this. */
 body.no-scroll {
   overflow: hidden;
+}
+
+/* --- Play-again hub (release_replay_loop) --- */
+.play-again-btn {
+  width: 100%;
+  margin: 4px 0 16px;
+}
+
+.hub-last {
+  margin: 4px 0 16px;
+  font-size: 0.9rem;
+}
+
+/* The one empty slot left by the winner: the obvious place to type. */
+.choice-input.is-new-slot {
+  border-color: var(--indigo);
+  background: color-mix(in srgb, var(--indigo) 12%, var(--card));
+}
+
+.usual-suspects {
+  margin: 16px 0 16px;
+}
+
+.usual-suspects-label {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+
+.usual-suspects-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.leave-confirm {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.9rem;
+}
+
+.leave-confirm p {
+  margin: 0 0 10px;
+}
+
+.leave-confirm-actions {
+  display: flex;
+  gap: 10px;
 }

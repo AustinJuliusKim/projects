@@ -6,6 +6,7 @@ export const CLIENT_FLAG_DEFAULTS = Object.freeze({
   release_realtime_subscribe: false,
   release_polling_demoted: false,
   release_onboarding: false,
+  release_replay_loop: false,
 });
 
 // State shape: { flags: {name: bool}, hydrated: bool }.

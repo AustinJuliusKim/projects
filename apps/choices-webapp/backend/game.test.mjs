@@ -289,8 +289,13 @@ test("gameSummary snapshots a complete game", () => {
   assert.deepEqual(s.eliminated, g.eliminated);
   assert.equal(s.winnerIndex, 3);
   assert.equal(s.winnerLabel, "Ramen");
-  assert.equal(s.completedAt, 5000);
+  assert.equal(s.completedAt, g.completedAt); // live state and archive agree
   assert.equal(s.linkClicks, undefined); // analytics stay off the archive
+});
+
+test("gameSummary falls back to now when completedAt is missing (legacy game)", () => {
+  const { completedAt, ...legacy } = completedGame();
+  assert.equal(gameSummary(legacy, 5000).completedAt, 5000);
 });
 
 test("gameSummary rejects an unfinished game", () => {
@@ -302,4 +307,12 @@ test("GameError carries a code", () => {
   const e = new GameError("X", "msg");
   assert.equal(e.code, "X");
   assert.equal(e.message, "msg");
+});
+
+test("completedAt is stamped only by the completing cut", () => {
+  let g = createGame(CHOICES, {}, 1000);
+  g = applyElimination(g, g.turn, 0, 2000);
+  assert.equal(g.completedAt, undefined);
+  while (g.status === "active") g = applyElimination(g, g.turn, liveIndices(g)[0], 3000);
+  assert.equal(g.completedAt, 3000);
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import { Flame, Share2, RotateCcw } from "lucide-react";
 import { PLATFORMS } from "@/features/game/affiliates.js";
 import TipJar from "@/features/premium/support.jsx";
 import Button from "@/components/Button.jsx";
@@ -25,21 +26,28 @@ function WinnerAccountLine() {
   return (
     <p className="tip-line muted">
       {me.stats.streakLocked ? (
-        <a href="#/premium">🔥 Streak — unlock with Premium</a>
+        <a href="#/premium">
+          <Flame className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          Streak — unlock with Premium
+        </a>
       ) : (
-        <>🔥 {me.stats.currentStreak}-day streak</>
+        <>
+          <Flame className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+          {me.stats.currentStreak}-day streak
+        </>
       )}
     </p>
   );
 }
 
 // The winner card content (flip-card back face): "Get {winner}" + affiliate
-// order buttons + share/new-game actions. The flip mechanics and all game
+// order buttons + share/new-game actions (Play again leads when replayLoop). The flip mechanics and all game
 // state stay in PlayView; this renders purely from winnerName + callbacks.
 export default function WinnerFace({
   winnerName,
   complete,
   iCanRematch,
+  replayLoop = false,
   onShare,
   onPlatformClick,
   onTip,
@@ -51,6 +59,17 @@ export default function WinnerFace({
       <h2 className="reveal" style={{ "--d": "550ms" }}>
         Get {winnerName}
       </h2>
+      {/* release_replay_loop: Play again is the primary action for BOTH
+          players, straight under the heading and visible immediately. */}
+      {replayLoop && complete && (
+        <Button
+          variant="primary"
+          className="play-again-btn"
+          onClick={onStartNewGame}
+        >
+          Play again
+        </Button>
+      )}
       <div className="platform-btns reveal" style={{ "--d": "650ms" }}>
         {PLATFORMS.map((p) => (
           <NavButton
@@ -87,10 +106,12 @@ export default function WinnerFace({
       </p>
       <div className="reveal" style={{ "--d": "850ms" }}>
         <div className="reveal-actions">
-          <Button onClick={onShare}>📸 Share the reveal</Button>
-          {iCanRematch && (
-            <Button variant="primary" onClick={onStartNewGame}>
-              🔄 Start a new game
+          <Button onClick={onShare} icon={Share2}>
+            Share the reveal
+          </Button>
+          {!replayLoop && iCanRematch && (
+            <Button variant="primary" onClick={onStartNewGame} icon={RotateCcw}>
+              Start a new game
             </Button>
           )}
         </div>

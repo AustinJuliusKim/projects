@@ -1,4 +1,5 @@
 import React from "react";
+import { Dices, ArrowLeft } from "lucide-react";
 import ChoiceInput from "@/features/game/ChoiceInput.jsx";
 import FillMyFour from "@/features/game/FillMyFour.jsx";
 import Button from "@/components/Button.jsx";
@@ -26,25 +27,53 @@ export default function NewGameScreen({
   onClearAll,
   onSubmit,
   onBack,
+  hub = null,
 }) {
+  // hub (release_replay_loop): { lastWinner, streak, chips, onChip,
+  // autoOpened }. Absent = today's "New game" screen.
+  const fillMyFour = (
+    <FillMyFour
+      context="pairing"
+      trackOpts={trackOpts}
+      request={requestFill}
+      onFill={onFill}
+    />
+  );
+  // Desktop only: popping the keyboard on a phone would hide the form.
+  // The highlighted slot is the first empty row (hub mode only), so removing
+  // a row above it can't strand the highlight.
+  const slotIndex = hub ? choices.findIndex((c) => !c.trim()) : -1;
+  const focusSlot =
+    hub != null &&
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(hover: hover) and (pointer: fine)").matches;
   return (
     <div className="container">
-      <h1>New game 🎲</h1>
-      <p className="muted">Pick new choices. Player {other} cuts first.</p>
+      {hub ? (
+        <>
+          <h1>Play again</h1>
+          <p className="muted hub-last">
+            Last time: {hub.lastWinner}
+            {hub.streak > 0 && <> · {hub.streak}-day streak</>}
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>New game</h1>
+          <p className="muted">Pick new choices. Player {other} cuts first.</p>
+        </>
+      )}
       <form onSubmit={onSubmit}>
-        <FillMyFour
-          context="pairing"
-          trackOpts={trackOpts}
-          request={requestFill}
-          onFill={onFill}
-        />
+        {!hub && fillMyFour}
         {choices.map((c, i) => (
           <div className="choice-row" key={i}>
             <ChoiceInput
-              placeholder={`Choice ${i + 1}`}
+              placeholder={hub && i === slotIndex ? "Something new?" : `Choice ${i + 1}`}
               value={c}
               pairEntries={pairEntries}
               trackOpts={trackOpts}
+              highlight={hub != null && i === slotIndex}
+              autoFocus={focusSlot && i === slotIndex}
               onChange={(v) => onChoiceChange(i, v)}
             />
             {choices.length > MIN_CHOICES && (
@@ -64,6 +93,24 @@ export default function NewGameScreen({
             + Add a choice
           </Button>
         )}
+        {hub && hub.chips.length > 0 && (
+          <div className="usual-suspects">
+            <p className="muted usual-suspects-label">Usual suspects</p>
+            <div className="usual-suspects-chips">
+              {hub.chips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  className="chip"
+                  onClick={() => hub.onChip(chip.label)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {hub && fillMyFour}
         {error && <p className="error">{error}</p>}
         {/* Clear all is always rendered (disabled when empty) — no layout shift. */}
         <div className="form-actions">
@@ -79,15 +126,20 @@ export default function NewGameScreen({
             variant="primary"
             type="submit"
             busy={busy}
+            icon={busy ? undefined : Dices}
             disabled={choices.some((c) => !c.trim())}
           >
-            {busy ? "Starting…" : "🎲 Start new game"}
+            {busy ? "Starting…" : hub ? "Start game" : "Start new game"}
           </Button>
         </div>
       </form>
       <div className="footer">
-        <Button variant="ghost" onClick={onBack}>
-          ← Back to results
+        <Button
+          variant="ghost"
+          onClick={onBack}
+          icon={hub?.autoOpened ? undefined : ArrowLeft}
+        >
+          {hub?.autoOpened ? "See last result" : "Back to results"}
         </Button>
       </div>
     </div>

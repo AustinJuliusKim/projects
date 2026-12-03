@@ -52,7 +52,7 @@ export default function CancelView() {
 
       {phase === "done" ? (
         <>
-          <h1>Okay… I'll put the knife down. 🥺</h1>
+          <h1>Okay… I'll put the knife down.</h1>
           <p>
             {result?.currentPeriodEnd
               ? `You'll keep Premium until ${fmt(result.currentPeriodEnd)} — nothing changes before then.`
@@ -75,7 +75,7 @@ export default function CancelView() {
         </>
       ) : alreadyCanceling ? (
         <>
-          <h1>You're all set 🦝</h1>
+          <h1>You're all set</h1>
           <p>
             {me.premium?.currentPeriodEnd
               ? `Your Premium is already ending on ${fmt(me.premium.currentPeriodEnd)}.`

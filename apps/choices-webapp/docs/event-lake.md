@@ -60,7 +60,7 @@ One JSON object per line, identical shape in both zones:
 | `seat_claimed` | doClaimSeat (outbox tx) | seat | `{seat, first_claim, signed_in}` |
 | `cut_made` | doEliminate (outbox tx, every cut) | role | `{game_number, cut_number:1-7, index:0-7}` (schema_v 2, 2026-07-22 — was 1-3/0-3 at v1; variable choice count 3–8) |
 | `game_finished` | doEliminate completion (outbox tx) | final cutter | `{game_number, winner_index:0-7, winner_label, choices[3-8], duration_ms}` (schema_v 2, 2026-07-22 — was 0-3/choices[4] at v1) |
-| `rematch` | doRematch (outbox tx) | role | `{game_number, choice_count, source}` |
+| `rematch` | doRematch (outbox tx) | role | `{game_number, choice_count, source:"manual"\|"fill4"\|"repeat"}` (schema_v 2, 2026-12-03 — `repeat` = started from the previous game's choices; was manual/fill4 at v1) |
 | `push_sent` | pushTo (standalone, only accepted sends) | system | `{trigger:"joined"\|"your_turn"\|"winner"\|"rematch"\|"nudge"}` |
 | `link_clicked` | doLinkClick (outbox tx, every platform) | role | `{platform}` |
 | `order_click` | doLinkClick, platform ∈ LINK_PLATFORMS (emitted **in addition to** link_clicked — frozen catalog carries both; dedupe is a query concern) | role | `{platform, place_id?}` |

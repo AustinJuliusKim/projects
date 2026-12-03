@@ -1,4 +1,5 @@
 import React from "react";
+import { Flame } from "lucide-react";
 import { authEnabled, getProfile } from "@/lib/auth.js";
 import { readStreak } from "@/lib/streakCache.js";
 
@@ -87,7 +88,10 @@ export default function BottomNav({ hash }) {
             {ICONS[t.id]}
           </svg>
           {t.id === "history" && streak != null && (
-            <span className="bottom-nav-badge">🔥{streak}</span>
+            <span className="bottom-nav-badge">
+              <Flame size={10} strokeWidth={2} aria-hidden="true" />
+              {streak}
+            </span>
           )}
         </a>
       ))}

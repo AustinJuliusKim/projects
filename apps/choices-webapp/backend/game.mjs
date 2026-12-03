@@ -98,6 +98,8 @@ export function applyElimination(game, role, index, now = Date.now()) {
     turn,
     status: done ? "complete" : "active",
     winnerIndex,
+    // Stamped on the completing cut only; absent on legacy complete games.
+    ...(done ? { completedAt: now } : {}),
   };
 }
 
@@ -155,7 +157,7 @@ export function gameSummary(game, now = Date.now()) {
     winnerIndex: game.winnerIndex,
     winnerLabel: game.choices[game.winnerIndex],
     createdAt: game.createdAt,
-    completedAt: now,
+    completedAt: game.completedAt ?? now,
   };
 }
 

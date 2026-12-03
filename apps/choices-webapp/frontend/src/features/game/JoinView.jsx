@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { claimSeat, track, trackBeacon } from "@/lib/api.js";
 import { saveIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported } from "@/lib/push.js";
@@ -75,8 +76,8 @@ export default function JoinView({ prefillCode = "", onReady }) {
           I was invited (Guest)
         </Button>
         {error && <p className="error">{error}</p>}
-        <Button variant="ghost" onClick={() => setStep("code")} busy={busy}>
-          ← Change code
+        <Button variant="ghost" onClick={() => setStep("code")} busy={busy} icon={ArrowLeft}>
+          Change code
         </Button>
       </div>
     );
@@ -85,7 +86,7 @@ export default function JoinView({ prefillCode = "", onReady }) {
   return (
     <div className="container">
       <h1>You've been given Choices</h1>
-      <p className="muted">Enter the code and cut wisely. 😏</p>
+      <p className="muted">Enter the code and cut wisely.</p>
 
       <IosInstallHint />
 

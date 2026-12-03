@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { placesSuggest, placeDetails, track } from "@/lib/api.js";
 import { rankSuggestions, suggestionLayersToReport } from "@/features/game/suggest.js";
 import { useNearMe } from "@/features/places/nearMeStore.js";
@@ -18,7 +19,7 @@ const MIN_QUERY = 2;
 // billing session).
 // trackOpts ({ pairingId, role, token }) scopes suggestion beacons to the
 // pairing when one exists (rematch form); absent on the create screen.
-export default function ChoiceInput({ value, onChange, placeholder, pairEntries = [], trackOpts = null }) {
+export default function ChoiceInput({ value, onChange, placeholder, pairEntries = [], trackOpts = null, highlight: slotHighlight = false, autoFocus = false }) {
   const [placesResults, setPlacesResults] = useState([]);
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
@@ -63,8 +64,20 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
     return () => clearTimeout(timer);
   }, [value, open, geo]);
 
-  function onFocus() {
+  // A programmatic autofocus (play-again hub) must not pop the dropdown over
+  // the usual-suspects chips; the first real keystroke/refocus opens it.
+  const skipOpenRef = useRef(autoFocus);
+  const swallowedOpenRef = useRef(false); // the autofocus skip ate an open; the first keystroke owes it
+  function ensureSession() {
     if (!sessionRef.current) sessionRef.current = crypto.randomUUID();
+  }
+  function onFocus() {
+    ensureSession();
+    if (skipOpenRef.current) {
+      skipOpenRef.current = false;
+      swallowedOpenRef.current = true;
+      return;
+    }
     setOpen(true);
   }
 
@@ -105,12 +118,18 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
   return (
     <div className="choice-input-wrap">
       <input
-        className="choice-input"
+        className={`choice-input${slotHighlight ? " is-new-slot" : ""}`}
+        autoFocus={autoFocus}
         value={value}
         placeholder={placeholder}
         maxLength={60}
         onChange={(e) => {
           setHighlight(-1);
+          if (swallowedOpenRef.current) {
+            swallowedOpenRef.current = false;
+            ensureSession();
+            setOpen(true);
+          }
           onChange(e.target.value);
         }}
         onFocus={onFocus}
@@ -130,7 +149,9 @@ export default function ChoiceInput({ value, onChange, placeholder, pairEntries 
             setPlacesResults([]);
           }}
         >
-          <span className="choice-clear-glyph" aria-hidden="true">✕</span>
+          <span className="choice-clear-glyph" aria-hidden="true">
+            <X size={11} strokeWidth={3} />
+          </span>
         </button>
       )}
       {suggestions.length > 0 && (

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Share2 } from "lucide-react";
 import Button from "@/components/Button.jsx";
 import { shareInvite } from "@/features/game/invite.js";
 
@@ -36,7 +37,9 @@ export function PinnedInvite({ code }) {
         {code}
         <span className="copy-hint">{copied ? "Copied!" : "Tap to copy"}</span>
       </button>
-      <Button onClick={() => shareInvite(code)}>📤 Share invite</Button>
+      <Button onClick={() => shareInvite(code)} icon={Share2}>
+        Share invite
+      </Button>
     </div>
   );
 }

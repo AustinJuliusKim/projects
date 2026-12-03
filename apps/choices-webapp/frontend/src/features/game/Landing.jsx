@@ -1,4 +1,5 @@
 import React from "react";
+import { Plus, KeyRound, History } from "lucide-react";
 import IosInstallHint from "@/components/IosInstallHint.jsx";
 import NavButton from "@/components/NavButton.jsx";
 import { authEnabled, hasSession } from "@/lib/auth.js";
@@ -13,17 +14,17 @@ export default function Landing() {
         no apathy.
       </p>
 
-      <NavButton variant="primary" href="#/create">
-        ➕ Start a new game
+      <NavButton variant="primary" href="#/create" icon={Plus}>
+        Start a new game
       </NavButton>
-      <NavButton href="#/join">
-        🔑 Enter a game code
+      <NavButton href="#/join" icon={KeyRound}>
+        Enter a game code
       </NavButton>
       {/* Signed-in users reach History via the bottom nav; this ghost
           button stays as the guest conversion CTA. */}
       {authEnabled && !hasSession() && (
-        <NavButton variant="ghost" href="#/history">
-          📜 Sign in for game history
+        <NavButton variant="ghost" href="#/history" icon={History}>
+          Sign in for game history
         </NavButton>
       )}
 

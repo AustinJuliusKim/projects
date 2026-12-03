@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Sparkles, Lock } from "lucide-react";
 import { track } from "@/lib/api.js";
 import { getProfile } from "@/lib/auth.js";
 import { readStreak } from "@/lib/streakCache.js";
 import Button from "@/components/Button.jsx";
 
-// "✨ Fill my 4" (suggestion engine Phase 3). Renders occasion chips + the
+// "Fill my 4" (suggestion engine Phase 3). Renders occasion chips + the
 // fill button above a set of choice inputs; the returned 4 land in the
 // inputs and stay fully editable — that IS the swap-any-of-4 UX. Hidden
 // entirely when the stack has no Bedrock model configured.
@@ -89,9 +90,12 @@ export default function FillMyFour({ request, onFill, signedIn = true, context =
         className={`fill-btn${premium ? "" : " locked"}`}
         onClick={onClick}
         busy={busy}
+        icon={Sparkles}
       >
-        {busy ? "Thinking…" : "✨ Fill my 4"}
-        {!premium && <span className="fill-lock" aria-hidden="true">🔒</span>}
+        {busy ? "Thinking…" : "Fill my 4"}
+        {!premium && (
+          <Lock className="fill-lock" size={14} strokeWidth={1.8} aria-hidden="true" />
+        )}
       </Button>
       {!premium && !note && (
         <p className="muted fill-note">Premium feature — unlimited AI fills.</p>
