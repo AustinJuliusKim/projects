@@ -5,13 +5,17 @@ import { saveIdentity } from "@/lib/storage.js";
 import { enablePush, pushSupported } from "@/lib/push.js";
 import IosInstallHint from "@/components/IosInstallHint.jsx";
 import Button from "@/components/Button.jsx";
+import { useFlag } from "@/lib/flags.jsx";
 
 export default function JoinView({ prefillCode = "", onReady }) {
+  const uxPass = useFlag("release_ux_pass");
   const [code, setCode] = useState(prefillCode);
   // step: "code" -> enter code, "seat" -> pick Host/Guest
   const [step, setStep] = useState(prefillCode ? "seat" : "code");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // release_ux_pass: seat whose onlyIfFree claim hit SEAT_TAKEN ("A" | "B").
+  const [taken, setTaken] = useState(null);
 
   // Funnel beacons (bundle A). The code is sent only to `track`, where the
   // server resolves it to a pairing_ref and drops it. join_abandoned is
@@ -40,11 +44,11 @@ export default function JoinView({ prefillCode = "", onReady }) {
     setStep("seat");
   }
 
-  async function claim(seat) {
+  async function claim(seat, { onlyIfFree = false } = {}) {
     setError(null);
     setBusy(true);
     try {
-      const res = await claimSeat(code.trim(), seat);
+      const res = await claimSeat(code.trim(), seat, { onlyIfFree });
       claimedRef.current = true;
       saveIdentity({ pairingId: res.pairingId, role: seat, token: res.token, code: res.code });
       if (pushSupported()) {
@@ -52,11 +56,75 @@ export default function JoinView({ prefillCode = "", onReady }) {
       }
       if (onReady) onReady();
     } catch (err) {
-      setError(err.message);
       setBusy(false);
+      if (err.code === "SEAT_TAKEN") {
+        setTaken(seat);
+        return;
+      }
+      setError(err.message);
       // On an invalid code, send the user back to fix it.
       if (err.code === "INVALID_CODE") setStep("code");
     }
+  }
+
+  // release_ux_pass: guest by default. One primary "Join game" claims seat B;
+  // the creator re-entering their own game uses the small link (seat A).
+  if (step === "seat" && uxPass) {
+    return (
+      <div className="container">
+        <h1>You've been given Choices</h1>
+        <p className="muted">
+          Code <strong>{code.trim().toUpperCase()}</strong>
+        </p>
+
+        {taken ? (
+          <>
+            <p>
+              {taken === "B"
+                ? "This game already has a second player."
+                : "This game's creator is already signed in on another device."}
+            </p>
+            {taken === "B" ? (
+              <>
+                <Button variant="ghost" onClick={() => claim("B")} busy={busy}>
+                  Take over on this device
+                </Button>
+                <Button variant="ghost" onClick={() => claim("A", { onlyIfFree: true })} busy={busy}>
+                  I created this game
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" onClick={() => claim("A")} busy={busy}>
+                Take over as the creator on this device
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button variant="primary" onClick={() => claim("B", { onlyIfFree: true })} busy={busy}>
+            Join game
+          </Button>
+        )}
+        {error && <p className="error">{error}</p>}
+        <div className="join-secondary">
+          <Button
+            variant="link"
+            onClick={() => {
+              setTaken(null);
+              setStep("code");
+            }}
+            busy={busy}
+            icon={ArrowLeft}
+          >
+            Change code
+          </Button>
+          {!taken && (
+            <Button variant="link" onClick={() => claim("A", { onlyIfFree: true })} busy={busy}>
+              I created this game
+            </Button>
+          )}
+        </div>
+      </div>
+    );
   }
 
   if (step === "seat") {
@@ -88,7 +156,7 @@ export default function JoinView({ prefillCode = "", onReady }) {
       <h1>You've been given Choices</h1>
       <p className="muted">Enter the code and cut wisely.</p>
 
-      <IosInstallHint />
+      {!uxPass && <IosInstallHint />}
 
       <form onSubmit={onCodeSubmit}>
         <input

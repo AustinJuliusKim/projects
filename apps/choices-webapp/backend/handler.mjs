@@ -398,6 +398,11 @@ async function doClaimSeat(body, user) {
   for (let attempt = 0; ; attempt++) {
     const pairing = await loadPairing(codeRes.Item.pairingId);
     const firstClaim = (seat === "A" ? pairing.tokenA : pairing.tokenB) == null;
+    // Opt-in guard: refuse to bump an occupied seat. Runs on every attempt,
+    // so a lost version race reloads and re-checks before any write.
+    if (body.onlyIfFree === true && !firstClaim) {
+      throw new HttpError(409, "That seat is already taken.", "SEAT_TAKEN");
+    }
     const wasFirstBClaim = seat === "B" && firstClaim;
     const token = randomUUID();
     // Claiming defines the seat's identity: a signed-in claim links the seat
@@ -424,12 +429,12 @@ async function doClaimSeat(body, user) {
       throw err;
     }
 
-    // Best-effort: tell A their opponent joined (only on the first B claim).
+    // Best-effort: tell A their partner joined (only on the first B claim).
     if (wasFirstBClaim) {
       emitBusinessCount("GameJoined"); // funnel: both seats now occupied
       await pushTo(pairing, "A", {
         title: "They took the bait 😏",
-        body: "Your opponent is in — they cut first.",
+        body: "Your partner is in — they cut first.",
         url: "/",
       }, "joined");
     }
@@ -618,7 +623,7 @@ async function doRematch(body) {
   if (!replay) {
     await pushTo(pairing, otherRole(role), {
       title: "You've got new Choices 🎲",
-      body: `Player ${role} started a new game. You cut first.`,
+      body: "Your partner started a new game. You cut first.",
       url: "/",
     }, "rematch");
   }

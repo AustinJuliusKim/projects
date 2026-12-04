@@ -96,8 +96,9 @@ async function mutate(action, payload, headers = {}) {
 export const createPairing = (choices, source) =>
   post("createPairing", { choices, ...(source ? { source } : {}) });
 // Signed-in claims link the seat to the account (history/streaks accrue).
-export const claimSeat = async (code, seat) =>
-  post("claimSeat", { code, seat }, await authHeaders());
+// onlyIfFree: 409 SEAT_TAKEN instead of bumping the device already on the seat.
+export const claimSeat = async (code, seat, { onlyIfFree = false } = {}) =>
+  post("claimSeat", { code, seat, ...(onlyIfFree ? { onlyIfFree: true } : {}) }, await authHeaders());
 // Write-through to the streak cache so the corner affordance stays fresh
 // without ever fetching on its own.
 export const getMe = async () => {

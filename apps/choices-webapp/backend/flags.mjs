@@ -54,6 +54,12 @@ export const FLAG_DEFS = Object.freeze({
     type: "release",
     public: true,
   },
+  release_ux_pass: {
+    default: false,
+    description: "Wider UX pass: guest-by-default join, create straight to the board, you/your-partner copy, game code in Settings, single install hint.",
+    type: "release",
+    public: true,
+  },
 });
 
 // Injected I/O (house style: node:test has no ergonomic ESM mocking).

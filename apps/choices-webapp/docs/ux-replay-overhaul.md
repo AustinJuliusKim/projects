@@ -74,7 +74,7 @@ button, taps Leave, and starts a new pairing from Landing.
 Swap emoji used as icons in buttons, nav, headings and labels for Lucide
 icons; report bundle size before/after (budget: about +10 KB gzip).
 
-### Phase 3 — wider pass (decided 2026-12-03, in progress)
+### Phase 3 — wider pass (decided and built 2026-12-03)
 Behind a second flag, `release_ux_pass` (default off), unless noted:
 - **Join: guest by default.** One "Join game" button claims the guest seat;
   a small "I created this game" link covers a host on a new device. Invite
@@ -106,6 +106,18 @@ auto-assignment.
 - Not verified: iOS/native shell, real push, a partner starting a game while
   the other is on the hub (relies on existing polling).
 
+- Phases 1–2 merged as projects#119 (2026-12-03).
+- Phase 3 built behind `release_ux_pass`, code-reviewed. Review found that
+  one-tap "Join game" would silently take over an occupied guest seat (the
+  server re-mints the seat token on every claim). Fixed with an opt-in
+  `claimSeat` field `onlyIfFree`: an occupied seat returns 409 `SEAT_TAKEN`
+  and the join screen offers an explicit "Take over on this device".
+  Older clients and the flag-off UI still take over as before.
+- Known wrinkle: "Leave this pairing" only clears the device, so rejoining
+  with the code hits `SEAT_TAKEN` and needs the explicit take-over tap.
+- Creating now asks for push permission after two network calls instead of
+  one; watch push opt-in once the flag is on.
+
 ## Open questions
 - What Christine actually taps is still unobserved; worth watching once the
   flag is on.
@@ -117,6 +129,7 @@ auto-assignment.
 ## Ops tasks (running list)
 - Backend deploy required for D1 (Lambda change). No new env vars so far.
 - After deploy, flip `release_replay_loop` in the admin Flags tab (staging first).
+- `release_ux_pass` is a separate flag; needs the backend deployed first (seat guard, push copy).
 - Check Stripe product/price descriptions and marketing copy for the retired out-of-turn perk.
 - Vault: `/vault-sync` before shipping; `Choices Webapp.md` premium-perk
   entry must be updated for D1.

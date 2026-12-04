@@ -157,6 +157,17 @@ test("rematch commits its outbox event with the new game", async () => {
   ddbMock.on(GetCommand).resolves({});
   ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: done });
   ddbMock.on(TransactWriteCommand).resolves({});
+  ddbMock
+    .on(GetCommand, { Key: { pk: "SUB#abc123#A" } })
+    .resolves({ Item: { subscription: { endpoint: "https://push.example/x" } } });
+  ddbMock.on(PutCommand).resolves({});
+  const sent = [];
+  _setWebpushForTests({
+    sendNotification: async (_sub, payload) => {
+      sent.push(JSON.parse(payload));
+      return {};
+    },
+  });
 
   const res = await handler(
     postEvent({
@@ -168,6 +179,8 @@ test("rematch commits its outbox event with the new game", async () => {
     })
   );
   assert.equal(res.statusCode, 200);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body, "Your partner started a new game. You cut first.");
 
   const tx = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input;
   assert.equal(tx.TransactItems.length, 2);
@@ -618,6 +631,38 @@ test("claimSeat still returns the code at the top level (state stays clean)", as
   assert.equal(data.code, "PLUM-42");
   assert.ok(data.token);
   assert.equal(data.state.code, undefined);
+});
+
+test("claimSeat onlyIfFree: free seat claims; taken seat is 409 SEAT_TAKEN with no write or push; no flag = takeover", async () => {
+  ddbMock
+    .on(GetCommand, { Key: { pk: "CODE#PLUM-42" } })
+    .resolves({ Item: { pk: "CODE#PLUM-42", pairingId: "abc123" } });
+  ddbMock.on(GetCommand, { Key: { pk: "SUB#abc123#A" } }).resolves({});
+  ddbMock.on(PutCommand).resolves({});
+  ddbMock.on(TransactWriteCommand).resolves({});
+  const claim = (extra) =>
+    handler(postEvent({ action: "claimSeat", code: "plum-42", seat: "B", ...extra }));
+
+  ddbMock
+    .on(GetCommand, { Key: { pk: "PAIR#abc123" } })
+    .resolves({ Item: pairingItem({ tokenB: null }) });
+  assert.equal((await claim({ onlyIfFree: true })).statusCode, 200);
+
+  ddbMock.resetHistory();
+  let pushes = 0;
+  _setWebpushForTests({ sendNotification: async () => { pushes++; return {}; } });
+  ddbMock
+    .on(GetCommand, { Key: { pk: "PAIR#abc123" } })
+    .resolves({ Item: pairingItem({ tokenB: "tok-b" }) });
+  const taken = await claim({ onlyIfFree: true });
+  assert.equal(taken.statusCode, 409);
+  assert.equal(JSON.parse(taken.body).code, "SEAT_TAKEN");
+  assert.equal(ddbMock.commandCalls(PutCommand).length, 0);
+  assert.equal(ddbMock.commandCalls(TransactWriteCommand).length, 0);
+  assert.equal(pushes, 0);
+
+  assert.equal((await claim({})).statusCode, 200);
+  assert.equal(ddbMock.commandCalls(TransactWriteCommand).length, 1);
 });
 
 test("signed-in claimSeat links the seat; anonymous claim unlinks it", async () => {
@@ -1800,10 +1845,17 @@ test("first B claim emits push_sent(joined) only when the push is delivered", as
     .resolves({ Item: { subscription: { endpoint: "https://push.example/x" } } });
   ddbMock.on(PutCommand).resolves({});
   ddbMock.on(TransactWriteCommand).resolves({});
-  _setWebpushForTests({ sendNotification: async () => ({}) });
+  const sentPayloads = [];
+  _setWebpushForTests({
+    sendNotification: async (_sub, payload) => {
+      sentPayloads.push(JSON.parse(payload));
+      return {};
+    },
+  });
 
   const res = await handler(postEvent({ action: "claimSeat", code: "PLUM-42", seat: "B" }));
   assert.equal(res.statusCode, 200);
+  assert.equal(sentPayloads[0].body, "Your partner is in — they cut first.");
   const events = ddbMock
     .commandCalls(PutCommand)
     .map((c) => c.args[0].input.Item)
