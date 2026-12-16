@@ -93,6 +93,19 @@ Behind a second flag, `release_ux_pass` (default off), unless noted:
 Not in this pass: History and Premium redesign, nicknames, server-side seat
 auto-assignment.
 
+### Phase 4 — nav and form polish (decided 2026-12-16, in progress)
+- **Pill glide:** one active indicator slides between bottom-nav tabs (iOS
+  curve), with press-shrink feedback and a selection haptic in the native
+  shell. Streak badge removed from the nav.
+- **Nav doesn't move:** reported in the iPhone home-screen app, where the nav
+  sits higher or lower on Home. Fix: the document no longer scrolls; page
+  content scrolls inside an app container so iOS can't shift fixed elements.
+- **Add a choice:** a circular "+" button; tapping it grows into a new field
+  and a fresh "+" appears below.
+- **Ideas on demand:** on the play-again hub, usual suspects and Fill my 4
+  move into a "Need ideas?" bottom sheet.
+- Brief: `misc/coding-team/choices-replay/004-nav-add-ideas.md`.
+
 ## Build log (2026-12-03)
 - Phase 1 built, code-reviewed (two medium findings fixed: typeahead
   reopening / Places session token, stale Premium copy), browser-checked
