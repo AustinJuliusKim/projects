@@ -93,7 +93,7 @@ Behind a second flag, `release_ux_pass` (default off), unless noted:
 Not in this pass: History and Premium redesign, nicknames, server-side seat
 auto-assignment.
 
-### Phase 4 — nav and form polish (decided 2026-12-16, in progress)
+### Phase 4 — nav and form polish (decided and built 2026-12-16)
 - **Pill glide:** one active indicator slides between bottom-nav tabs (iOS
   curve), with press-shrink feedback and a selection haptic in the native
   shell. Streak badge removed from the nav.
@@ -130,6 +130,17 @@ auto-assignment.
   with the code hits `SEAT_TAKEN` and needs the explicit take-over tap.
 - Creating now asks for push permission after two network calls instead of
   one; watch push opt-in once the flag is on.
+
+- Phase 3 merged as projects#120 (2026-12-04).
+- Phase 4 built: page content now scrolls inside `.app-scroll` (document
+  never scrolls); nav pill glides via a single indicator; circular add
+  button grows into the new row; "Need ideas?" sheet (`BottomSheet.jsx`)
+  holds usual suspects and Fill my 4 in a separate labelled section.
+  Checked in headless Chromium only (nav rect identical across routes and
+  after scroll / input blur). Main bundle +1 kB gzip.
+- Trade-offs: tapping the iOS status bar no longer scrolls to the top
+  (that only works on the document scroller); `fill4_shown` now fires each
+  time the sheet opens.
 
 ## Open questions
 - What Christine actually taps is still unobserved; worth watching once the

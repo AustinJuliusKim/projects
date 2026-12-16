@@ -22,9 +22,23 @@
   box-sizing: border-box;
 }
 
+/* The document never scrolls: .app-scroll (main.jsx) is the scroller, so iOS
+   can't shift the fixed top bar / bottom nav when the page rubber-bands or the
+   keyboard closes. */
 html,
 body {
+  height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
+}
+
+.app-scroll {
+  position: fixed;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
 }
 
 body {
@@ -1678,18 +1692,38 @@ button.game-code-line {
 
 /* --- Floating pill bottom nav (BottomNav.jsx) --- */
 .bottom-nav {
+  --tab-w: 62px;
+  --tab-h: 52px;
+  --tab-gap: 4px;
+  --ios-ease: cubic-bezier(0.32, 0.72, 0, 1);
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: max-content;
   bottom: calc(env(safe-area-inset-bottom) + 12px);
   z-index: 60; /* above .topbar 50 */
   display: flex;
-  gap: 4px;
+  gap: var(--tab-gap);
   padding: 6px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 999px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* The iOS-style glide: one pill, translated by the active tab's index. */
+.bottom-nav-indicator {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: var(--tab-w);
+  height: var(--tab-h);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--indigo) 25%, transparent);
+  transform: translateX(calc(var(--i, 0) * (var(--tab-w) + var(--tab-gap))));
+  transition: transform 360ms var(--ios-ease);
+  pointer-events: none;
 }
 
 .bottom-nav-tab {
@@ -1699,18 +1733,17 @@ button.game-code-line {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-width: 62px;
-  min-height: 52px;
-  padding: 4px 6px;
+  width: var(--tab-w);
+  height: var(--tab-h);
+  padding: 4px 0;
   border-radius: 999px;
   color: var(--muted);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: color 0.25s ease;
 }
 
 .bottom-nav-tab.active {
-  background: color-mix(in srgb, var(--indigo) 25%, transparent);
   color: var(--text);
 }
 
@@ -1725,16 +1758,18 @@ button.game-code-line {
   line-height: 1;
 }
 
-.bottom-nav-badge {
-  display: inline-flex;
-  align-items: center;
-  position: absolute;
-  top: 2px;
-  right: 4px;
-  font-size: 0.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--text);
+/* Press-shrink: glyph + label squash while held, spring back on release.
+   Transforms only, so layout never shifts. */
+.bottom-nav-icon,
+.bottom-nav-label {
+  transition: transform 380ms var(--ease-out-back);
+}
+
+.bottom-nav-tab:active .bottom-nav-icon,
+.bottom-nav-tab:active .bottom-nav-label {
+  transform: scale(0.88);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
 }
 
 /* History tab FAB: quick path to a new game, floats above the pill bar. */
@@ -1915,7 +1950,8 @@ button.game-code-line {
 }
 
 /* iOS scrolls the page behind fixed overlays without this. */
-body.no-scroll {
+body.no-scroll .app-scroll,
+body.sheet-open .app-scroll {
   overflow: hidden;
 }
 
@@ -1937,7 +1973,172 @@ body.no-scroll {
 }
 
 .usual-suspects {
-  margin: 16px 0 16px;
+  margin: 0 0 16px;
+}
+
+.need-ideas-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 4px 0 8px;
+  padding: 8px 4px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.need-ideas-btn:active {
+  color: var(--text);
+}
+
+/* --- Circular "add a choice" button (ChoiceForm) --- */
+.add-choice {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out), background 0.15s ease;
+}
+
+.add-choice:active {
+  transform: scale(0.92);
+  background: color-mix(in srgb, var(--indigo) 18%, transparent);
+}
+
+.add-choice.is-popping {
+  animation: add-choice-pop 320ms var(--ios-ease, cubic-bezier(0.32, 0.72, 0, 1)) 120ms backwards;
+}
+
+@keyframes add-choice-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* The new row grows out of the circle: starts 48px wide and fully round,
+   expands to the row width and the normal input radius. */
+.choice-row.is-growing .choice-input-wrap {
+  overflow: hidden;
+  animation: choice-grow 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.choice-row.is-growing .choice-input {
+  animation: choice-grow-radius 280ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.choice-row.is-growing .choice-remove {
+  animation: choice-fade-in 200ms ease 120ms backwards;
+}
+
+@keyframes choice-grow {
+  from {
+    max-width: 48px;
+  }
+  to {
+    max-width: 100%;
+  }
+}
+
+@keyframes choice-grow-radius {
+  from {
+    border-radius: 999px;
+  }
+}
+
+@keyframes choice-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- Bottom sheet (components/BottomSheet.jsx) --- */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80; /* above the bottom nav (60), below onboarding (100) */
+  background: rgba(5, 8, 18, 0.6);
+  animation: sheet-fade-in 300ms ease both;
+}
+
+.sheet-backdrop.closing {
+  animation: sheet-fade-out 260ms ease both;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 480px;
+  margin: 0 auto;
+  max-height: 70vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 20px calc(env(safe-area-inset-bottom) + 20px);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 20px 20px 0 0;
+  outline: none;
+  animation: sheet-up 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.sheet-backdrop.closing .sheet {
+  animation: sheet-down 280ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 5px;
+  margin: 4px auto 14px;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.sheet h2 {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+}
+
+.sheet .usual-suspects,
+.sheet .fill-four {
+  margin-bottom: 16px;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
 .usual-suspects-label {
@@ -2007,4 +2208,12 @@ body.no-scroll {
 
 .settings-row > .muted:last-child {
   margin: 0 0 0 auto;
+}
+
+/* Need-ideas sheet: Fill my 4 gets its own labelled section so its
+   occasion chips don't read as more usual suspects. */
+.sheet .sheet-section {
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }

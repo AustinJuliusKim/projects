@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X, Plus } from "lucide-react";
 import ChoiceInput from "@/features/game/ChoiceInput.jsx";
 import Button from "@/components/Button.jsx";
@@ -29,11 +29,25 @@ export default function ChoiceForm({
   extras = null,
   inputProps = () => ({}),
 }) {
+  const formRef = useRef(null);
+  // Index of the row just added by the circular button: it plays the
+  // grow-out-of-the-circle animation, then is cleared (onAnimationEnd).
+  const [growIdx, setGrowIdx] = useState(null);
+
+  useEffect(() => {
+    if (growIdx == null) return;
+    formRef.current?.querySelectorAll(".choice-row")[growIdx]?.querySelector("input")?.focus();
+  }, [growIdx]);
+
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} ref={formRef}>
       {header}
       {choices.map((c, i) => (
-        <div className="choice-row" key={i}>
+        <div
+          className={`choice-row${growIdx === i ? " is-growing" : ""}`}
+          key={i}
+          onAnimationEnd={growIdx === i ? (e) => e.target === e.currentTarget.querySelector(".choice-input") && setGrowIdx(null) : undefined}
+        >
           <ChoiceInput
             placeholder={`Choice ${i + 1}`}
             {...inputProps(i)}
@@ -53,9 +67,17 @@ export default function ChoiceForm({
         </div>
       ))}
       {choices.length < MAX_CHOICES && (
-        <Button variant="ghost" type="button" onClick={onAddChoice} icon={Plus}>
-          Add a choice
-        </Button>
+        <button
+          type="button"
+          className={`add-choice${growIdx != null ? " is-popping" : ""}`}
+          aria-label="Add a choice"
+          onClick={() => {
+            setGrowIdx(choices.length);
+            onAddChoice();
+          }}
+        >
+          <Plus size={22} strokeWidth={1.8} aria-hidden="true" />
+        </button>
       )}
       {extras}
       {error && <p className="error">{error}</p>}
