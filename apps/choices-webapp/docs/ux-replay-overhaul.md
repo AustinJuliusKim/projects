@@ -93,6 +93,19 @@ Behind a second flag, `release_ux_pass` (default off), unless noted:
 Not in this pass: History and Premium redesign, nicknames, server-side seat
 auto-assignment.
 
+### Phase 4 — nav and form polish (decided and built 2026-12-16)
+- **Pill glide:** one active indicator slides between bottom-nav tabs (iOS
+  curve), with press-shrink feedback and a selection haptic in the native
+  shell. Streak badge removed from the nav.
+- **Nav doesn't move:** reported in the iPhone home-screen app, where the nav
+  sits higher or lower on Home. Fix: the document no longer scrolls; page
+  content scrolls inside an app container so iOS can't shift fixed elements.
+- **Add a choice:** a circular "+" button; tapping it grows into a new field
+  and a fresh "+" appears below.
+- **Ideas on demand:** on the play-again hub, usual suspects and Fill my 4
+  move into a "Need ideas?" bottom sheet.
+- Brief: `misc/coding-team/choices-replay/004-nav-add-ideas.md`.
+
 ## Build log (2026-12-03)
 - Phase 1 built, code-reviewed (two medium findings fixed: typeahead
   reopening / Places session token, stale Premium copy), browser-checked
@@ -117,6 +130,17 @@ auto-assignment.
   with the code hits `SEAT_TAKEN` and needs the explicit take-over tap.
 - Creating now asks for push permission after two network calls instead of
   one; watch push opt-in once the flag is on.
+
+- Phase 3 merged as projects#120 (2026-12-04).
+- Phase 4 built: page content now scrolls inside `.app-scroll` (document
+  never scrolls); nav pill glides via a single indicator; circular add
+  button grows into the new row; "Need ideas?" sheet (`BottomSheet.jsx`)
+  holds usual suspects and Fill my 4 in a separate labelled section.
+  Checked in headless Chromium only (nav rect identical across routes and
+  after scroll / input blur). Main bundle +1 kB gzip.
+- Trade-offs: tapping the iOS status bar no longer scrolls to the top
+  (that only works on the document scroller); `fill4_shown` now fires each
+  time the sheet opens.
 
 ## Open questions
 - What Christine actually taps is still unobserved; worth watching once the

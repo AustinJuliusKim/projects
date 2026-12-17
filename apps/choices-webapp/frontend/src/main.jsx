@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import CreatePairingView from "@/features/game/CreatePairingView.jsx";
 import JoinView from "@/features/game/JoinView.jsx";
@@ -36,8 +36,30 @@ function useHash() {
   return hash;
 }
 
+// The document itself never scrolls (.app-scroll is the scroller), but iOS can
+// still leave the layout viewport offset after the keyboard closes. When an
+// input blurs and nothing else takes focus, snap it back.
+function useKeyboardViewportReset() {
+  useEffect(() => {
+    const onFocusOut = () => {
+      setTimeout(() => {
+        const a = document.activeElement;
+        if (!a || !/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) window.scrollTo(0, 0);
+      }, 60);
+    };
+    document.addEventListener("focusout", onFocusOut);
+    return () => document.removeEventListener("focusout", onFocusOut);
+  }, []);
+}
+
 function App() {
   const hash = useHash();
+  const scrollRef = useRef(null);
+  useKeyboardViewportReset();
+  // Pages used to swap the document, resetting scroll implicitly.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [hash]);
   const [identity, setIdentity] = useState(() => loadIdentity());
 
   // Legacy #/account links (Stripe's checkout/portal return URLs are baked
@@ -132,7 +154,9 @@ function App() {
   return (
     <>
       <TopBar hash={hash} hasIdentity={!!identity} />
-      {renderView()}
+      <main className="app-scroll" ref={scrollRef}>
+        {renderView()}
+      </main>
       <BottomNav hash={hash} />
       <Onboarding hash={hash} identity={identity} />
     </>

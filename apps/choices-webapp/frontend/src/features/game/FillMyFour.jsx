@@ -15,7 +15,7 @@ import Button from "@/components/Button.jsx";
 // visual + upsell. The server stays authoritative (an actual premium account
 // with a cold streak cache still fills on click; a free click returns
 // AI_LIMIT and we show the upsell).
-const AI_ENABLED = import.meta.env.VITE_AI_ENABLED === "true";
+export const AI_ENABLED = import.meta.env.VITE_AI_ENABLED === "true";
 const OCCASIONS = ["Date night", "Quick bite", "Cozy night in"];
 
 // context: "create" (create screen, default) | "pairing" (rematch form);

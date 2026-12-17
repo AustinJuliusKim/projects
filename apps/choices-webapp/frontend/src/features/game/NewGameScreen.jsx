@@ -1,8 +1,9 @@
-import React from "react";
-import { Dices, ArrowLeft } from "lucide-react";
+import React, { useState } from "react";
+import { Dices, ArrowLeft, Lightbulb } from "lucide-react";
 import ChoiceForm from "@/features/game/ChoiceForm.jsx";
-import FillMyFour from "@/features/game/FillMyFour.jsx";
+import FillMyFour, { AI_ENABLED } from "@/features/game/FillMyFour.jsx";
 import Button from "@/components/Button.jsx";
+import BottomSheet from "@/components/BottomSheet.jsx";
 import { useFlag } from "@/lib/flags.jsx";
 
 // Dedicated next-game screen (mirrors the create flow), shown when the
@@ -27,6 +28,7 @@ export default function NewGameScreen({
   onBack,
   hub = null,
 }) {
+  const [ideasOpen, setIdeasOpen] = useState(false);
   // hub (release_replay_loop): { lastWinner, streak, chips, onChip,
   // autoOpened }. Absent = today's "New game" screen.
   const fillMyFour = (
@@ -34,7 +36,10 @@ export default function NewGameScreen({
       context="pairing"
       trackOpts={trackOpts}
       request={requestFill}
-      onFill={onFill}
+      onFill={(cs) => {
+        onFill(cs);
+        setIdeasOpen(false);
+      }}
     />
   );
   // Desktop only: popping the keyboard on a phone would hide the form.
@@ -85,26 +90,52 @@ export default function NewGameScreen({
           autoFocus: focusSlot && i === slotIndex,
         })}
         extras={
-          <>
-            {hub && hub.chips.length > 0 && (
-              <div className="usual-suspects">
-                <p className="muted usual-suspects-label">Usual suspects</p>
-                <div className="usual-suspects-chips">
-                  {hub.chips.map((chip) => (
-                    <button
-                      key={chip.key}
-                      type="button"
-                      className="chip"
-                      onClick={() => hub.onChip(chip.label)}
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
+          hub && (hub.chips.length > 0 || AI_ENABLED) ? (
+            <>
+              <button
+                type="button"
+                className="need-ideas-btn"
+                onClick={() => setIdeasOpen(true)}
+              >
+                <Lightbulb size={18} strokeWidth={1.8} aria-hidden="true" />
+                Need ideas?
+              </button>
+              <BottomSheet
+                open={ideasOpen}
+                onClose={() => setIdeasOpen(false)}
+                labelledBy="need-ideas-title"
+              >
+                <h2 id="need-ideas-title">Need ideas?</h2>
+                {hub.chips.length > 0 && (
+                  <div className="usual-suspects">
+                    <p className="muted usual-suspects-label">Your usual suspects</p>
+                    <div className="usual-suspects-chips">
+                      {hub.chips.map((chip) => (
+                        <button
+                          key={chip.key}
+                          type="button"
+                          className="chip"
+                          onClick={() => {
+                            hub.onChip(chip.label);
+                            setIdeasOpen(false);
+                          }}
+                        >
+                          {chip.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div className="sheet-section">
+                  <p className="muted usual-suspects-label">Or let us pick four</p>
+                  {fillMyFour}
                 </div>
-              </div>
-            )}
-            {hub && fillMyFour}
-          </>
+                <Button variant="ghost" type="button" onClick={() => setIdeasOpen(false)}>
+                  Done
+                </Button>
+              </BottomSheet>
+            </>
+          ) : null
         }
       />
       <div className="footer">

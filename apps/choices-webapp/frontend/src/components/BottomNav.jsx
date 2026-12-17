@@ -1,7 +1,7 @@
 import React from "react";
-import { Flame } from "lucide-react";
-import { authEnabled, getProfile } from "@/lib/auth.js";
-import { readStreak } from "@/lib/streakCache.js";
+import { Haptics } from "@capacitor/haptics";
+import { authEnabled } from "@/lib/auth.js";
+import { isNative } from "@/lib/platform.js";
 
 // Which pill lights up for a given hash. Every route in the app resolves to
 // one of these four: the unlisted entry hashes (#/create, #/join) plus the
@@ -57,22 +57,23 @@ export const ICONS = {
 // without Cognito configured — one flag, authEnabled, covers both).
 export default function BottomNav({ hash }) {
   const active = activeTab(hash);
-
-  // Same zero-API-call contract as the old AccountCorner streak chip.
-  const cached = readStreak(getProfile()?.sub);
-  const streak =
-    cached && !cached.streakLocked && cached.currentStreak >= 1
-      ? cached.currentStreak
-      : null;
+  const tabs = TABS.filter((t) => t.id !== "premium" || authEnabled);
+  const index = Math.max(0, tabs.findIndex((t) => t.id === active));
 
   return (
-    <nav className="bottom-nav" aria-label="Main">
-      {TABS.filter((t) => t.id !== "premium" || authEnabled).map((t) => (
+    <nav className="bottom-nav" aria-label="Main" style={{ "--i": index }}>
+      {/* One indicator that glides to the active tab (position is pure CSS
+          from --i; tabs are a fixed width). */}
+      <span className="bottom-nav-indicator" aria-hidden="true" />
+      {tabs.map((t) => (
         <a
           key={t.id}
           className={`bottom-nav-tab${active === t.id ? " active" : ""}`}
           href={t.href}
           aria-current={active === t.id ? "page" : undefined}
+          onClick={() => {
+            if (isNative && active !== t.id) Haptics.selectionChanged().catch(() => {});
+          }}
         >
           <svg
             className="bottom-nav-icon"
@@ -87,12 +88,6 @@ export default function BottomNav({ hash }) {
             {ICONS[t.id]}
           </svg>
           <span className="bottom-nav-label">{t.label}</span>
-          {t.id === "history" && streak != null && (
-            <span className="bottom-nav-badge">
-              <Flame size={10} strokeWidth={2} aria-hidden="true" />
-              {streak}
-            </span>
-          )}
         </a>
       ))}
     </nav>
