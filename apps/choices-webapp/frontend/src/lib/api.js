@@ -147,6 +147,9 @@ export const createPortalSession = async () =>
 // In-app "Cancel subscription" (the Cutty page): cancels at period end.
 export const cancelSubscription = async () =>
   post("cancelSubscription", {}, await authHeaders());
+// Hand App Store signed transactions to the server, which verifies them.
+export const syncApplePurchases = async (signedTransactions) =>
+  post("syncApplePurchases", { signedTransactions }, await authHeaders());
 // In-app account deletion. A plain post: the user retries by hand, and every
 // server step is idempotent.
 export const deleteAccount = async () =>

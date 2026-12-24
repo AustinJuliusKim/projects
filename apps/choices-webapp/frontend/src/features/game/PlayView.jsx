@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { Haptics, ImpactStyle, NotificationType } from "@capacitor/haptics";
 import { getState, eliminate, rematch, linkClick, getPairHistory, fillMyFour, track } from "@/lib/api.js";
-import { authEnabled } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
 import { useMe } from "@/hooks/useMe.js";
 import { useFlag, useFlagsHydrated } from "@/lib/flags.jsx";
 import {
@@ -638,7 +638,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
           {uxPass
             ? "Waiting for your partner to start the next game…"
             : `Waiting for player ${state.nextStarter} to start the next game…`}
-          {authEnabled && (
+          {premiumEnabled && (
             <p className="upsell-line">
               <a href="#/premium" onClick={() => reportLinkClick("premium-interest")}>
                 Or skip the wait — premium players deal the next 4

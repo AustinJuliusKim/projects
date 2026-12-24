@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { Sparkles } from "lucide-react";
-import { authEnabled, hasSession, getProfile, signIn, signOut } from "@/lib/auth.js";
+import { authEnabled, appleSignInEnabled, hasSession, getProfile, signOut } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
+import SignInButtons from "@/features/account/SignInButtons.jsx";
+import ManageAppleSubscription from "@/features/premium/ManageAppleSubscription.jsx";
 import { invalidateMe, useMe } from "@/hooks/useMe.js";
 import { deleteAccount } from "@/lib/api.js";
 import LegalLink from "@/components/LegalLink.jsx";
@@ -75,10 +78,26 @@ function DeleteAccount() {
             This permanently deletes your account, history and streak. Your
             partner keeps the games you played together.
           </p>
-          {premium && (
+          {/* An App Store subscription is the one thing deletion can't end. */}
+          {premium && me.premium.source !== "apple" && (
             <p>
               Your Premium subscription ends right away, with no refund for the
               time left.
+            </p>
+          )}
+          {me?.appleSubscription && (
+            <>
+              <p>
+                Deleting your account doesn't cancel your App Store subscription.
+                Apple will keep billing you until you cancel it.
+              </p>
+              <ManageAppleSubscription />
+            </>
+          )}
+          {appleSignInEnabled && (
+            <p className="muted">
+              You can also remove Choices under Sign in with Apple in your Apple
+              Account settings.
             </p>
           )}
           {error && <p className="error">{error}</p>}
@@ -146,17 +165,19 @@ export default function SettingsView({ identity = null, onLeave }) {
               </span>
             </button>
           </div>
-          <div className="settings-group">
-            <a className="settings-row" href="#/premium">
-              <span>
-                <Sparkles className="ico-inline" size={18} strokeWidth={1.8} aria-hidden="true" />
-                Premium
-              </span>
-              <span className="settings-chevron" aria-hidden="true">
-                ›
-              </span>
-            </a>
-          </div>
+          {premiumEnabled && (
+            <div className="settings-group">
+              <a className="settings-row" href="#/premium">
+                <span>
+                  <Sparkles className="ico-inline" size={18} strokeWidth={1.8} aria-hidden="true" />
+                  Premium
+                </span>
+                <span className="settings-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </a>
+            </div>
+          )}
           {isAdmin && (
             <div className="settings-group">
               <a className="settings-row" href="#/admin">
@@ -172,13 +193,12 @@ export default function SettingsView({ identity = null, onLeave }) {
       ) : (
         <div className="settings-group">
           <div className="settings-row">
-            Sign in to keep your history, streak, and Premium in sync across
-            devices.
+            {premiumEnabled
+              ? "Sign in to keep your history, streak, and Premium in sync across devices."
+              : "Sign in to keep your history and streak in sync across devices."}
           </div>
           <div className="settings-row">
-            <Button variant="primary" onClick={signIn}>
-              Continue with Google
-            </Button>
+            <SignInButtons />
           </div>
         </div>
       )}

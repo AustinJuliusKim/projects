@@ -1,5 +1,7 @@
-// Web Push helper. Wraps the `web-push` library with VAPID config from env.
+// Push helper: Web Push (`web-push` with VAPID config from env), or APNs for
+// the native shell (apns.mjs).
 import webpush from "web-push";
+import { sendApns } from "./apns.mjs";
 
 let configured = false;
 
@@ -18,8 +20,12 @@ function ensureConfigured() {
 }
 
 // Send a push notification. Returns true on success, false on failure.
-// `subscription` is the PushSubscription JSON stored from the client.
+// `subscription` is what the client stored: a PushSubscription JSON (web) or
+// { platform: "ios", deviceToken } (native shell).
 export async function sendPush(subscription, payload) {
+  if (subscription?.platform === "ios") {
+    return sendApns(subscription.deviceToken, payload);
+  }
   try {
     if (webpushImpl) {
       await webpushImpl.sendNotification(subscription, JSON.stringify(payload));

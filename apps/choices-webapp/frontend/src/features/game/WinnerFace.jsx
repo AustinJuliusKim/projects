@@ -5,6 +5,7 @@ import TipJar from "@/features/premium/support.jsx";
 import Button from "@/components/Button.jsx";
 import NavButton from "@/components/NavButton.jsx";
 import { authEnabled, hasSession } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
 import { useMe } from "@/hooks/useMe.js";
 
 // One-line account hook for the winner screen (post-value placement, like
@@ -23,6 +24,7 @@ function WinnerAccountLine() {
     );
   }
   if (!me) return null;
+  if (me.stats.streakLocked && !premiumEnabled) return null;
   return (
     <p className="tip-line muted">
       {me.stats.streakLocked ? (

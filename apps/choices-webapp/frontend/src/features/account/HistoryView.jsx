@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Flame, Trophy } from "lucide-react";
 import { track } from "@/lib/api.js";
-import { authEnabled, hasSession, signIn } from "@/lib/auth.js";
+import { authEnabled, hasSession } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
+import SignInButtons from "@/features/account/SignInButtons.jsx";
 import { useMe } from "@/hooks/useMe.js";
 import { useFlag } from "@/lib/flags.jsx";
 import { loadIdentity } from "@/lib/storage.js";
@@ -63,9 +65,7 @@ export default function HistoryView() {
           Sign in to keep your game history on every device — every finished
           game, what won, and your play streak.
         </p>
-        <Button variant="primary" onClick={signIn}>
-          Continue with Google
-        </Button>
+        <SignInButtons />
       </div>
     );
   }
@@ -90,7 +90,7 @@ export default function HistoryView() {
               <div className="stat-value">{me.stats.gamesPlayed}</div>
               <div className="stat-label">games played</div>
             </div>
-            {me.stats.streakLocked ? (
+            {me.stats.streakLocked && !premiumEnabled ? null : me.stats.streakLocked ? (
               <div className="stat-card locked">
                 <div className="stat-value">
                   <Flame className="ico-inline" size={26} strokeWidth={1.8} aria-hidden="true" />
@@ -187,7 +187,7 @@ export default function HistoryView() {
                   </button>
                 </div>
               )}
-              {me.historyLocked && (
+              {me.historyLocked && premiumEnabled && (
                 <p className="muted locked-note">
                   Older games are in your archive —{" "}
                   <a href="#/premium">Premium unlocks full history</a>.

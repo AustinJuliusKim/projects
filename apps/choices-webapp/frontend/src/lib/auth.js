@@ -1,9 +1,9 @@
 // Optional Cognito sign-in (hosted UI, OAuth code + PKCE — no SDK).
 //
 // Accounts are additive: guests never touch this module's network paths.
-// Account UI is web-only for v1 (`!isNative`): the Capacitor shell hides
-// sign-in like it hides the tip jar (Apple 3.1.1-adjacent caution), and the
-// hosted-UI redirect flow needs ASWebAuthenticationSession work anyway.
+// The Capacitor shell signs in through the in-app browser and returns by
+// custom URL scheme; it stays signed-out unless that redirect is configured.
+import { authAvailable, providerFor, parseCallback } from "@/lib/authCore.mjs";
 import { isNative } from "@/lib/platform.js";
 import { clearStreak } from "@/lib/streakCache.js";
 
@@ -12,12 +12,40 @@ const CLIENT_ID = import.meta.env.VITE_COGNITO_CLIENT_ID || "";
 const SESSION_KEY = "choices:session";
 const VERIFIER_KEY = "choices:pkce";
 
-export const authEnabled = Boolean(DOMAIN && CLIENT_ID) && !isNative;
+const NATIVE_REDIRECT = import.meta.env.VITE_NATIVE_AUTH_REDIRECT || "";
 
-// The registered redirect URI: site origin + path, no hash (Cognito appends
-// ?code=&state= as search params; the SPA's hash routes are unaffected).
+export const authEnabled = authAvailable({
+  domain: DOMAIN,
+  clientId: CLIENT_ID,
+  nativeRedirect: NATIVE_REDIRECT,
+  isNative,
+});
+
+export const appleSignInEnabled = import.meta.env.VITE_APPLE_SIGNIN_ENABLED === "true";
+
+// The registered redirect URI. Web: site origin + path, no hash (Cognito
+// appends ?code=&state= as search params; hash routes are unaffected).
 function redirectUri() {
+  if (isNative) return NATIVE_REDIRECT;
   return `${window.location.origin}${window.location.pathname}`;
+}
+
+// Native sign-in/out never reloads the page, so the UI subscribes here.
+const authListeners = new Set();
+export function onAuthChange(fn) {
+  authListeners.add(fn);
+  return () => authListeners.delete(fn);
+}
+function emitAuthChange(type) {
+  for (const fn of authListeners) fn(type);
+}
+
+// The in-flight native sign-in. A cancelled browser just leaves it unused.
+let pending = null;
+
+async function openBrowser(url) {
+  const { Browser } = await import("@capacitor/browser");
+  await Browser.open({ url });
 }
 
 function loadSession() {
@@ -41,13 +69,14 @@ export function getProfile() {
   return loadSession()?.profile ?? null;
 }
 
-export async function signIn() {
+export async function signIn(provider = "Google") {
   const verifier = randomString(64);
   const challenge = base64Url(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
   );
   const state = randomString(16);
-  sessionStorage.setItem(VERIFIER_KEY, JSON.stringify({ verifier, state }));
+  if (isNative) pending = { verifier, state };
+  else sessionStorage.setItem(VERIFIER_KEY, JSON.stringify({ verifier, state }));
 
   const params = new URLSearchParams({
     response_type: "code",
@@ -57,9 +86,11 @@ export async function signIn() {
     state,
     code_challenge_method: "S256",
     code_challenge: challenge,
-    identity_provider: "Google", // single IdP: skip the hosted-UI chooser
+    identity_provider: providerFor(provider), // skip the hosted-UI chooser
   });
-  window.location.assign(`https://${DOMAIN}/oauth2/authorize?${params}`);
+  const url = `https://${DOMAIN}/oauth2/authorize?${params}`;
+  if (isNative) await openBrowser(url);
+  else window.location.assign(url);
 }
 
 export function signOut() {
@@ -69,13 +100,55 @@ export function signOut() {
     client_id: CLIENT_ID,
     logout_uri: redirectUri(),
   });
-  window.location.assign(`https://${DOMAIN}/logout?${params}`);
+  const url = `https://${DOMAIN}/logout?${params}`;
+  if (!isNative) {
+    window.location.assign(url);
+    return;
+  }
+  // The session is already gone locally. The browser visit clears the
+  // hosted-UI cookie, or the next sign-in would silently reuse this account.
+  pending = null;
+  emitAuthChange("signedOut");
+  openBrowser(url).catch(() => {});
+}
+
+// Native only: listen for the redirect back into the app. Call once at boot.
+export async function initNativeAuth() {
+  if (!isNative || !authEnabled) return;
+  const { App } = await import("@capacitor/app");
+  await App.addListener("appUrlOpen", ({ url }) => {
+    handleAppUrl(url).catch(() => {});
+  });
+}
+
+async function handleAppUrl(url) {
+  const callback = parseCallback(url, NATIVE_REDIRECT);
+  if (!callback) return;
+  const { Browser } = await import("@capacitor/browser");
+  Browser.close().catch(() => {});
+  // No code: the logout return, or a declined sign-in.
+  if (!callback.code || !pending || pending.state !== callback.state) return;
+  const { verifier } = pending;
+  pending = null;
+  await exchangeCode(callback.code, verifier);
+  emitAuthChange("signedIn");
+}
+
+async function exchangeCode(code, verifier) {
+  const tokens = await tokenRequest({
+    grant_type: "authorization_code",
+    client_id: CLIENT_ID,
+    code,
+    redirect_uri: redirectUri(),
+    code_verifier: verifier,
+  });
+  storeTokens(tokens);
 }
 
 // Complete the code exchange if this load is the OAuth redirect. Call once at
 // boot, before rendering. Returns true when a sign-in just completed.
 export async function handleRedirect() {
-  if (!authEnabled) return false;
+  if (!authEnabled || isNative) return false;
   const search = new URLSearchParams(window.location.search);
   const code = search.get("code");
   if (!code) return false;
@@ -86,14 +159,7 @@ export async function handleRedirect() {
   window.history.replaceState(null, "", redirectUri() + window.location.hash);
   if (!stored || stored.state !== search.get("state")) return false;
 
-  const tokens = await tokenRequest({
-    grant_type: "authorization_code",
-    client_id: CLIENT_ID,
-    code,
-    redirect_uri: redirectUri(),
-    code_verifier: stored.verifier,
-  });
-  storeTokens(tokens);
+  await exchangeCode(code, stored.verifier);
   return true;
 }
 
@@ -121,7 +187,8 @@ async function tokenRequest(params) {
   const res = await fetch(`https://${DOMAIN}/oauth2/token`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams(params),
+    // A string: CapacitorHttp's patched fetch can't carry URLSearchParams.
+    body: new URLSearchParams(params).toString(),
   });
   if (!res.ok) throw new Error(`token endpoint: ${res.status}`);
   return res.json();

@@ -1,6 +1,6 @@
 import React from "react";
 import { Haptics } from "@capacitor/haptics";
-import { authEnabled } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
 import { isNative } from "@/lib/platform.js";
 
 // Which pill lights up for a given hash. Every route in the app resolves to
@@ -53,11 +53,10 @@ export const ICONS = {
 };
 
 // The floating pill bottom nav — the app's four destinations. Premium is
-// hidden entirely when accounts are off (native shell, or a web build
-// without Cognito configured — one flag, authEnabled, covers both).
+// hidden entirely when it can't be bought (see premiumEnabled in lib/iap.js).
 export default function BottomNav({ hash }) {
   const active = activeTab(hash);
-  const tabs = TABS.filter((t) => t.id !== "premium" || authEnabled);
+  const tabs = TABS.filter((t) => t.id !== "premium" || premiumEnabled);
   const index = Math.max(0, tabs.findIndex((t) => t.id === active));
 
   return (

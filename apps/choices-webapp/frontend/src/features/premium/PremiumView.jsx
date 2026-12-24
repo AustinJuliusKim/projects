@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { createCheckoutSession, createPortalSession, track } from "@/lib/api.js";
-import { hasSession, signIn } from "@/lib/auth.js";
+import { hasSession } from "@/lib/auth.js";
+import { isNative } from "@/lib/platform.js";
+import SignInButtons from "@/features/account/SignInButtons.jsx";
+import ManageAppleSubscription from "@/features/premium/ManageAppleSubscription.jsx";
 import { useMe } from "@/hooks/useMe.js";
 import { useFlag } from "@/lib/flags.jsx";
 import Button from "@/components/Button.jsx";
@@ -9,15 +12,18 @@ import NavButton from "@/components/NavButton.jsx";
 import LegalLink from "@/components/LegalLink.jsx";
 import PremiumSkeleton from "@/features/premium/PremiumSkeleton.jsx";
 
+// iOS only, so split out of the web bundle.
+const NativePaywall = React.lazy(() => import("@/features/premium/NativePaywall.jsx"));
+
 const PLANS = {
   monthly: { label: "Monthly", price: "$2.99/mo" },
   annual: { label: "Yearly", price: "$24/yr", note: "2 months free" },
 };
 
-// Premium tab. Web-only by construction — the route (main.jsx) falls through
-// to Home when !authEnabled, so this never renders in the native shell:
-// Apple 3.1.1 forbids linking to external payment from the iOS app;
-// entitlements bought here still work there (3.1.3).
+// Premium tab. Apple 3.1.1 forbids pointing at external payment from the iOS
+// app, so native sells only through the App Store (NativePaywall) and shows no
+// Stripe price, checkout or portal; entitlements bought on the web still work
+// there (3.1.3).
 export default function PremiumView() {
   const signedIn = hasSession();
   const replayLoop = useFlag("release_replay_loop");
@@ -41,7 +47,8 @@ export default function PremiumView() {
   // renders for a signed-in account with billing available. Reuses the
   // existing "account" enum surface — this tab is that surface's successor.
   useEffect(() => {
-    if (signedIn && me && !premiumActive && me.billingAvailable) {
+    // Native fires it from NativePaywall, once the store's prices are up.
+    if (!isNative && signedIn && me && !premiumActive && me.billingAvailable) {
       track("paywall_viewed", { surface: "account" });
     }
   }, [signedIn, me, premiumActive]);
@@ -92,23 +99,40 @@ export default function PremiumView() {
             <div className="premium-badge-title">Premium</div>
             <div className="premium-badge-sub">{status}</div>
           </div>
-          <div className="premium-badge-actions">
-            <Button
-              variant="ghost"
-              busy={busy}
-              onClick={() => go(createPortalSession)}
-            >
-              Manage billing
-            </Button>
-            {!p.cancelAtPeriodEnd && (
-              <NavButton variant="ghost" href="#/cancel">
-                Cancel subscription
-              </NavButton>
-            )}
-          </div>
+          {/* Apple subscriptions are managed with Apple, never Stripe. */}
+          {p.source === "apple" ? (
+            <div className="premium-badge-actions">
+              <ManageAppleSubscription />
+            </div>
+          ) : (
+            !isNative && (
+              <div className="premium-badge-actions">
+                <Button
+                  variant="ghost"
+                  busy={busy}
+                  onClick={() => go(createPortalSession)}
+                >
+                  Manage billing
+                </Button>
+                {!p.cancelAtPeriodEnd && (
+                  <NavButton variant="ghost" href="#/cancel">
+                    Cancel subscription
+                  </NavButton>
+                )}
+              </div>
+            )
+          )}
           {error && <p className="error">{error}</p>}
         </div>
       </div>
+    );
+  }
+
+  if (isNative) {
+    return (
+      <React.Suspense fallback={null}>
+        <NativePaywall signedIn={signedIn} replayLoop={replayLoop} />
+      </React.Suspense>
     );
   }
 
@@ -157,9 +181,7 @@ export default function PremiumView() {
           Continue — {PLANS[plan].price}
         </Button>
       ) : (
-        <Button variant="primary" onClick={signIn}>
-          Sign in to go Premium
-        </Button>
+        <SignInButtons label="Sign in to go Premium" />
       )}
       {error && <p className="error">{error}</p>}
       <p className="muted legal-line">

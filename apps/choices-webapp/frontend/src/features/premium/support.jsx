@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Coffee, Croissant, Sparkles } from "lucide-react";
+import { iapEnabled } from "@/lib/iap.js";
 import { isNative } from "@/lib/platform.js";
 import Button from "@/components/Button.jsx";
 
@@ -83,6 +84,8 @@ export default function TipJar({ compact = false, lead, onTip }) {
 export function PremiumTease({ onInterest }) {
   const [noted, setNoted] = useState(false);
 
+  // "Coming soon" beside a live App Store subscription invites a rejection.
+  if (iapEnabled) return null;
   if (noted) {
     return <p className="premium-tease muted">Thanks — noted!</p>;
   }

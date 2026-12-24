@@ -1,15 +1,15 @@
 import React from "react";
 import { Soup, Pizza, Fish, PenLine, Scissors, Trophy } from "lucide-react";
-import { authEnabled } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
 import { ICONS } from "@/components/BottomNav.jsx";
 
 // Static lookalike of the bottom nav for the "your app" step — the backdrop
 // covers the real bar, so the tour shows this instead. Reuses the exported
-// ICONS and the same authEnabled filter, so it can never promise a tab that
-// doesn't exist (Premium is hidden on native / no-Cognito builds).
+// ICONS and the same premiumEnabled filter, so it can never promise a tab that
+// doesn't exist.
 export function NavPeek() {
   const tabs = ["home", "history", "premium", "settings"].filter(
-    (id) => id !== "premium" || authEnabled
+    (id) => id !== "premium" || premiumEnabled
   );
   return (
     <div className="onboard-navpeek" aria-hidden="true">
