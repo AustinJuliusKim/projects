@@ -7,7 +7,9 @@
 // Actions: createPairing | claimSeat | getState | eliminate | rematch |
 // subscribe | linkClick | getMe | setOnboarded | createCheckoutSession
 // | createPortalSession | getPairHistory | placesSuggest | placeDetails
-// | fillMyFour
+// | fillMyFour | cancelSubscription | deleteAccount | getFlags | track
+// Admin: getAdminOverview | getAdminTraction | adminSetPremium |
+// adminListFlags | adminSetFlag
 // (+ POST /api/stripe-webhook, routed by path, raw-body signature verified)
 //
 // Accounts are optional: a Cognito ID token in the authorization header
@@ -21,7 +23,12 @@ import {
   PutCommand,
   ScanCommand,
   TransactWriteCommand,
+  UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
+import {
+  CognitoIdentityProviderClient,
+  AdminDeleteUserCommand,
+} from "@aws-sdk/client-cognito-identity-provider";
 import {
   createGame,
   applyElimination,
@@ -40,6 +47,7 @@ import {
   createPortalSession,
   cancelSubscription,
   reconcileByEmail,
+  deleteCustomer,
   parseWebhook,
   BillingError,
 } from "./billing.mjs";
@@ -54,7 +62,7 @@ import {
   setCanaryRequest,
   isCanaryRequest,
 } from "./metrics.mjs";
-import { aggregateActive, isAdmin } from "./admin.mjs";
+import { aggregateActive, aggregateTraction, isAdmin } from "./admin.mjs";
 import { buildEvent, eventItem, EVENT_TYPES, CLIENT_EVENT_TYPES } from "./events.mjs";
 import {
   FLAG_DEFS,
@@ -68,6 +76,9 @@ import {
 
 const TABLE = process.env.TABLE_NAME;
 const TTL_DAYS = 30;
+// How long a deleted account's tombstone holds: comfortably past the ID
+// token lifetime and Stripe's webhook retry window.
+const TOMBSTONE_DAYS = 7;
 // removeUndefinedValues so an optional field left undefined (e.g. a Stripe
 // currentPeriodEnd that isn't present) is dropped from the item rather than
 // throwing a marshalling error mid-write.
@@ -75,6 +86,7 @@ const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
   marshallOptions: { removeUndefinedValues: true },
 });
 const s3 = new S3Client({});
+const cognito = new CognitoIdentityProviderClient({});
 configureFlagsStore(ddb, TABLE);
 
 const pairPk = (id) => `PAIR#${id}`;
@@ -209,8 +221,12 @@ export async function handler(event) {
         return reply(200, await doCreatePortalSession(user));
       case "cancelSubscription":
         return reply(200, await doCancelSubscription(user));
+      case "deleteAccount":
+        return reply(200, await doDeleteAccount(user, body));
       case "getAdminOverview":
         return reply(200, await doGetAdminOverview(user));
+      case "getAdminTraction":
+        return reply(200, await doGetAdminTraction(user));
       case "adminSetPremium":
         return reply(200, await doAdminSetPremium(user, body));
       case "getFlags":
@@ -404,23 +420,27 @@ async function doClaimSeat(body, user) {
       throw new HttpError(409, "That seat is already taken.", "SEAT_TAKEN");
     }
     const wasFirstBClaim = seat === "B" && firstClaim;
+    // A deleted account's ID token outlives it: the claim still works, as a
+    // guest. Re-read on every attempt, after the pairing load.
+    const userId =
+      user && !isTombstone(await loadUser(user.sub)) ? user.sub : null;
     const token = randomUUID();
     // Claiming defines the seat's identity: a signed-in claim links the seat
     // to the account; an anonymous claim (incl. takeover) unlinks it so a
     // previous user never accrues someone else's games.
     if (seat === "A") {
       pairing.tokenA = token;
-      pairing.userA = user?.sub ?? null;
+      pairing.userA = userId;
     } else {
       pairing.tokenB = token;
-      pairing.userB = user?.sub ?? null;
+      pairing.userB = userId;
     }
     pairing.updatedAt = Date.now();
     pairing.ttl = ttlEpoch();
     const claimed = buildEvent("seat_claimed", {
       pairingRef: pairing.pk.slice("PAIR#".length),
       actorRole: seat,
-      payload: { seat, first_claim: firstClaim, signed_in: Boolean(user) },
+      payload: { seat, first_claim: firstClaim, signed_in: Boolean(userId) },
     });
     try {
       await savePairing(pairing, [eventItem(claimed)]);
@@ -534,7 +554,16 @@ async function completionItems(pairing) {
   if (pairing.game.status !== "complete") return [];
   const summary = gameSummary(pairing.game);
   const pairingId = pairing.pk.slice("PAIR#".length);
-  const items = [archivePut(pairing, pairingId, summary)];
+  // A user can hold both seats (two devices); load (and count) them once.
+  const records = new Map();
+  for (const userId of new Set([pairing.userA, pairing.userB].filter(Boolean))) {
+    records.set(userId, await loadUser(userId));
+  }
+  // A deleted account must not be recreated here, nor re-enter the archive.
+  const live = (userId) =>
+    userId && !isTombstone(records.get(userId)) ? userId : null;
+  const players = { A: live(pairing.userA), B: live(pairing.userB) };
+  const items = [archivePut(pairing, pairingId, summary, players)];
 
   const rec = {
     pairingId,
@@ -543,10 +572,9 @@ async function completionItems(pairing) {
     choices: summary.choices,
     completedAt: summary.completedAt,
   };
-  // A user can hold both seats (two devices); count the game once.
-  const userIds = [...new Set([pairing.userA, pairing.userB].filter(Boolean))];
-  for (const userId of userIds) {
-    const user = (await loadUser(userId)) ?? emptyUser(userId);
+  for (const [userId, record] of records) {
+    if (isTombstone(record)) continue;
+    const user = record ?? emptyUser(userId);
     items.push(versionedPut(applyCompletedGame(user, rec)));
   }
 
@@ -579,8 +607,7 @@ async function completionItems(pairing) {
 // truth). Unconditional put: a lost-race retry rewrites identical content.
 // Guest-only games age out with the standard TTL; games with a signed-in
 // participant are kept (future premium full-history reads from these).
-function archivePut(pairing, pairingId, summary) {
-  const players = { A: pairing.userA ?? null, B: pairing.userB ?? null };
+function archivePut(pairing, pairingId, summary, players) {
   const item = {
     pk: gamePk(pairingId, summary.number),
     pairingId,
@@ -918,6 +945,7 @@ async function pairingHasPremium(pairing) {
 async function bumpUserAiUses(userId, month) {
   for (let attempt = 0; ; attempt++) {
     const u = (await loadUser(userId)) ?? emptyUser(userId);
+    assertNotDeleted(u);
     const uses = u.aiUses?.month === month ? u.aiUses.uses : 0;
     u.aiUses = { month, uses: uses + 1 };
     u.updatedAt = Date.now();
@@ -980,6 +1008,7 @@ async function doSetOnboarded(user) {
     const item =
       (await loadUser(user.sub)) ??
       { ...emptyUser(user.sub), email: user.email, name: user.name };
+    assertNotDeleted(item);
     if (item.onboardedAt) return { ok: true, onboarded: true };
     item.onboardedAt = Date.now();
     item.updatedAt = Date.now();
@@ -997,7 +1026,10 @@ async function doSetOnboarded(user) {
 // through to a reload.
 async function ensureUser(user) {
   let item = await loadUser(user.sub);
-  if (item) return item;
+  if (item) {
+    assertNotDeleted(item);
+    return item;
+  }
   item = { ...emptyUser(user.sub), email: user.email, name: user.name };
   try {
     await ddb.send(new PutCommand(versionedPut(item).Put));
@@ -1005,6 +1037,7 @@ async function ensureUser(user) {
   } catch (err) {
     if (err?.name !== "ConditionalCheckFailedException") throw err;
     item = await loadUser(user.sub);
+    assertNotDeleted(item);
   }
   return item;
 }
@@ -1106,17 +1139,19 @@ async function doAdminSetFlag(user, body) {
 // (fine at current scale — PAY_PER_REQUEST + 30-day TTL bounds PAIR# items).
 // Projection is limited to what the aggregate needs; tokens/code never leave.
 async function scanActivePairings() {
+  return scanAll({
+    ProjectionExpression: "pk, game, userA, userB",
+    FilterExpression: "begins_with(pk, :p)",
+    ExpressionAttributeValues: { ":p": "PAIR#" },
+  });
+}
+
+async function scanAll(params) {
   const items = [];
   let ExclusiveStartKey;
   do {
     const res = await ddb.send(
-      new ScanCommand({
-        TableName: TABLE,
-        ProjectionExpression: "pk, game, userA, userB",
-        FilterExpression: "begins_with(pk, :p)",
-        ExpressionAttributeValues: { ":p": "PAIR#" },
-        ExclusiveStartKey,
-      })
+      new ScanCommand({ TableName: TABLE, ...params, ExclusiveStartKey })
     );
     if (res.Items) items.push(...res.Items);
     ExclusiveStartKey = res.LastEvaluatedKey;
@@ -1130,6 +1165,22 @@ async function doGetAdminOverview(user) {
   return { ...aggregateActive(pairings), generatedAt: Date.now() };
 }
 
+// Traction panel (kill criteria): one projected Scan across three item types.
+// Tokens, code, email and name are never projected.
+async function doGetAdminTraction(user) {
+  assertAdmin(user);
+  const items = await scanAll({
+    ProjectionExpression:
+      "pk, pairingId, #n, completedAt, choices, gameNumber, game.choices, " +
+      "premium.#s, premium.stripeSubId, premium.cancelAtPeriodEnd, deletedAt",
+    FilterExpression:
+      "begins_with(pk, :pair) OR begins_with(pk, :game) OR begins_with(pk, :user)",
+    ExpressionAttributeNames: { "#n": "number", "#s": "status" },
+    ExpressionAttributeValues: { ":pair": "PAIR#", ":game": "GAME#", ":user": "USER#" },
+  });
+  return aggregateTraction(items, { now: Date.now() });
+}
+
 // Owner-only premium backfill. Targets the caller's own account by default
 // (there's no email->user index, so an arbitrary user is addressed by its
 // Cognito sub via body.userId). Reconciles the real Stripe customer/sub by
@@ -1140,6 +1191,10 @@ async function doAdminSetPremium(user, body) {
   const targetSub = typeof body.userId === "string" && body.userId ? body.userId : user.sub;
   const item =
     targetSub === user.sub ? await ensureUser(user) : (await loadUser(targetSub)) ?? emptyUser(targetSub);
+  if (isTombstone(item)) {
+    // Not a 401: it's the target that's gone, not the admin's session.
+    throw new HttpError(409, "That account was deleted.", "ACCOUNT_DELETED");
+  }
   const lookupEmail =
     (typeof body.email === "string" && body.email) || item.email || user.email;
 
@@ -1244,6 +1299,9 @@ async function doStripeWebhook(event) {
 async function updateUserPremium(userId, premium) {
   for (let attempt = 0; ; attempt++) {
     const user = (await loadUser(userId)) ?? emptyUser(userId);
+    // Deleting the Stripe customer fires subscription.deleted right back at
+    // us; it must not resurrect the record.
+    if (isTombstone(user)) return;
     user.premium = { ...user.premium, ...premium };
     user.updatedAt = Date.now();
     try {
@@ -1252,6 +1310,154 @@ async function updateUserPremium(userId, premium) {
     } catch (err) {
       if (err?.name !== "ConditionalCheckFailedException" || attempt >= 1) throw err;
     }
+  }
+}
+
+// --- Account deletion (App Store 5.1.1(v)) ---
+
+// Every step is idempotent, so a retry after a partial failure finishes the
+// job. The order matters: billing stops before anything is erased, the
+// tombstone lands before unlinking so nothing can re-link, and the Cognito
+// user goes last so the caller can still sign in to retry.
+async function doDeleteAccount(user, body) {
+  if (!user) throw new HttpError(401, "Sign in required.", "SIGN_IN_REQUIRED");
+  if (body.confirm !== true) {
+    throw new HttpError(400, "Confirm account deletion.", "CONFIRM_REQUIRED");
+  }
+  await endBilling(user);
+  await tombstoneUser(user.sub);
+  await unlinkUser(user.sub);
+  await deleteCognitoUser(user.username);
+  return { ok: true };
+}
+
+// Deleting the Stripe customer cancels its subscriptions immediately. Throws
+// on any failure other than "already gone": a deleted account must never be
+// left being billed.
+async function endBilling(user) {
+  if (!billingEnabled()) return;
+  const item = await loadUser(user.sub);
+  if (!item || isTombstone(item)) return;
+  const customerId = item.premium?.stripeCustomerId;
+  if (customerId && (await deleteCustomer(customerId))) return;
+  // No customer id, or one Stripe doesn't know (wrong mode/account): if the
+  // record says they're paying, find the real customer by email.
+  if (!isPremium(item)) return;
+  const found = await reconcileByEmail(item.email ?? user.email);
+  if (found?.stripeCustomerId) await deleteCustomer(found.stripeCustomerId);
+}
+
+// Overwrite USER# with a bare marker (no email, name or stats) that stops
+// late writers (webhooks, completions, leftover tokens) recreating it.
+async function tombstoneUser(userId) {
+  for (let attempt = 0; ; attempt++) {
+    const item = await loadUser(userId);
+    if (isTombstone(item)) return;
+    const now = Date.now();
+    const tombstone = {
+      pk: userPk(userId),
+      deletedAt: now,
+      version: item?.version,
+      ttl: Math.floor(now / 1000) + TOMBSTONE_DAYS * 24 * 3600,
+    };
+    try {
+      await ddb.send(new PutCommand(versionedPut(tombstone).Put));
+      return;
+    } catch (err) {
+      if (err?.name !== "ConditionalCheckFailedException" || attempt >= 2) throw err;
+    }
+  }
+}
+
+// Null the user's id wherever it links a seat. The partner keeps the pairing,
+// the games and their own seat token; this user's device plays on as a guest.
+async function unlinkUser(userId) {
+  const items = await scanAll({
+    ProjectionExpression: "pk, userA, userB, players",
+    FilterExpression:
+      "(begins_with(pk, :pair) AND (userA = :u OR userB = :u)) OR " +
+      "(begins_with(pk, :game) AND (players.A = :u OR players.B = :u))",
+    ExpressionAttributeValues: { ":pair": "PAIR#", ":game": "GAME#", ":u": userId },
+    ConsistentRead: true,
+  });
+  for (const item of items) {
+    for (const seat of ["A", "B"]) {
+      if (item.pk.startsWith("PAIR#")) {
+        if (item[`user${seat}`] === userId) await unlinkPairingSeat(item.pk, seat, userId);
+      } else if (item.players?.[seat] === userId) {
+        const other = item.players[otherRole(seat)];
+        await unlinkGameSeat(item.pk, seat, userId, !other || other === userId);
+      }
+    }
+  }
+}
+
+// The version bump makes an in-flight move lose its optimistic lock and
+// reload, rather than write the id back.
+async function unlinkPairingSeat(pk, seat, userId) {
+  await updateIfLinked({
+    Key: { pk },
+    UpdateExpression: "SET #seat = :null ADD #v :one",
+    ConditionExpression: "#seat = :u",
+    ExpressionAttributeNames: { "#seat": `user${seat}`, "#v": "version" },
+    ExpressionAttributeValues: { ":u": userId, ":null": null, ":one": 1 },
+  });
+}
+
+// A game nobody signed-in is left on ages out like any guest game (same rule
+// as archivePut). The ttl rides the unlink itself so a retry can't miss it.
+async function unlinkGameSeat(pk, seat, userId, lastPlayer) {
+  const res = await updateIfLinked({
+    Key: { pk },
+    UpdateExpression: `SET #p.#seat = :null${lastPlayer ? ", #ttl = :ttl" : ""}`,
+    ConditionExpression: "#p.#seat = :u",
+    ExpressionAttributeNames: {
+      "#p": "players",
+      "#seat": seat,
+      ...(lastPlayer ? { "#ttl": "ttl" } : {}),
+    },
+    ExpressionAttributeValues: {
+      ":u": userId,
+      ":null": null,
+      ...(lastPlayer ? { ":ttl": ttlEpoch() } : {}),
+    },
+    ReturnValues: "ALL_NEW",
+  });
+  // Both players deleting at once: each scan still saw the other one.
+  const after = res?.Attributes;
+  if (after && !after.players?.A && !after.players?.B && !after.ttl) {
+    await ddb.send(
+      new UpdateCommand({
+        TableName: TABLE,
+        Key: { pk },
+        UpdateExpression: "SET #ttl = :ttl",
+        ExpressionAttributeNames: { "#ttl": "ttl" },
+        ExpressionAttributeValues: { ":ttl": ttlEpoch() },
+      })
+    );
+  }
+}
+
+// A failed condition means the seat is already unlinked (or was re-claimed).
+async function updateIfLinked(params) {
+  try {
+    return await ddb.send(new UpdateCommand({ TableName: TABLE, ...params }));
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") throw err;
+    return null;
+  }
+}
+
+async function deleteCognitoUser(username) {
+  try {
+    await cognito.send(
+      new AdminDeleteUserCommand({
+        UserPoolId: process.env.USER_POOL_ID,
+        Username: username,
+      })
+    );
+  } catch (err) {
+    if (err?.name !== "UserNotFoundException") throw err;
   }
 }
 
@@ -1402,6 +1608,17 @@ async function loadHist(pairingId) {
 
 function emptyHist(pairingId) {
   return { pk: histPk(pairingId), pairingId, entries: {}, createdAt: Date.now() };
+}
+
+// The marker deleteAccount leaves behind (see tombstoneUser).
+function isTombstone(item) {
+  return item?.deletedAt != null;
+}
+
+function assertNotDeleted(item) {
+  if (isTombstone(item)) {
+    throw new HttpError(401, "This account was deleted.", "ACCOUNT_DELETED");
+  }
 }
 
 // USER# items never expire (no ttl) — they're the account's durable record.

@@ -6,6 +6,7 @@ import { useMe } from "@/hooks/useMe.js";
 import { useFlag } from "@/lib/flags.jsx";
 import Button from "@/components/Button.jsx";
 import NavButton from "@/components/NavButton.jsx";
+import LegalLink from "@/components/LegalLink.jsx";
 import PremiumSkeleton from "@/features/premium/PremiumSkeleton.jsx";
 
 const PLANS = {
@@ -161,6 +162,10 @@ export default function PremiumView() {
         </Button>
       )}
       {error && <p className="error">{error}</p>}
+      <p className="muted legal-line">
+        <LegalLink page="terms">Terms</LegalLink> ·{" "}
+        <LegalLink page="privacy">Privacy policy</LegalLink>
+      </p>
     </div>
   );
 }

@@ -240,6 +240,14 @@ Resources:
               Resource:
                 - !Sub "arn:aws:bedrock:*:${AWS::AccountId}:inference-profile/*"
                 - "arn:aws:bedrock:*::foundation-model/anthropic.*"
+        # In-app account deletion removes the caller's own pool user.
+        - !If
+          - HasCognito
+          - Statement:
+              - Effect: Allow
+                Action: cognito-idp:AdminDeleteUser
+                Resource: !GetAtt UserPool.Arn
+          - !Ref AWS::NoValue
       FunctionUrlConfig:
         AuthType: NONE
         Cors:

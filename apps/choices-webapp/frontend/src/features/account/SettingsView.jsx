@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { authEnabled, hasSession, getProfile, signIn, signOut } from "@/lib/auth.js";
-import { invalidateMe } from "@/hooks/useMe.js";
+import { invalidateMe, useMe } from "@/hooks/useMe.js";
+import { deleteAccount } from "@/lib/api.js";
+import LegalLink from "@/components/LegalLink.jsx";
 import Button from "@/components/Button.jsx";
 import { useFlag } from "@/lib/flags.jsx";
 import { clearIdentity } from "@/lib/storage.js";
@@ -29,7 +31,74 @@ function ProfileRow() {
   );
 }
 
-// Settings tab: account (sign in/out), Premium link, and the admin link.
+// In-app account deletion, behind the same inline confirm as leaving a
+// pairing. The device keeps its pairing identity and plays on as a guest.
+function DeleteAccount() {
+  const { me, loading } = useMe();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const premium = ["active", "past_due"].includes(me?.premium?.status);
+
+  async function onDelete() {
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount();
+    } catch (err) {
+      // Still signed in: every server step is safe to retry.
+      setError(err.message);
+      setBusy(false);
+      return;
+    }
+    invalidateMe();
+    signOut();
+  }
+
+  return (
+    <div className="settings-group">
+      <button
+        type="button"
+        className="settings-row"
+        aria-expanded={confirming}
+        disabled={busy}
+        onClick={() => setConfirming((v) => !v)}
+      >
+        Delete account
+        <span className="settings-chevron" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      {confirming && (
+        <div className="leave-confirm">
+          <p>
+            This permanently deletes your account, history and streak. Your
+            partner keeps the games you played together.
+          </p>
+          {premium && (
+            <p>
+              Your Premium subscription ends right away, with no refund for the
+              time left.
+            </p>
+          )}
+          {error && <p className="error">{error}</p>}
+          <div className="leave-confirm-actions">
+            <Button variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+              Keep account
+            </Button>
+            {/* Wait for getMe, so a subscriber never confirms without the
+                refund line. A failed getMe doesn't block a retry. */}
+            <Button variant="danger" busy={busy} disabled={loading && !me} onClick={onDelete}>
+              Delete account
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Settings tab: account (sign in/out, delete), Premium link, and the admin link.
 // Admin visibility keys on the session's Cognito "admin" group claim — the
 // same check as the #/admin route gate in main.jsx, so the row shows exactly
 // where the route renders (installed PWAs have no URL bar to type it). UX
@@ -98,6 +167,7 @@ export default function SettingsView({ identity = null, onLeave }) {
               </a>
             </div>
           )}
+          <DeleteAccount />
         </>
       ) : (
         <div className="settings-group">
@@ -160,6 +230,21 @@ export default function SettingsView({ identity = null, onLeave }) {
           )}
         </div>
       )}
+
+      <div className="settings-group">
+        <LegalLink page="privacy" className="settings-row">
+          Privacy policy
+          <span className="settings-chevron" aria-hidden="true">
+            ›
+          </span>
+        </LegalLink>
+        <LegalLink page="terms" className="settings-row">
+          Terms
+          <span className="settings-chevron" aria-hidden="true">
+            ›
+          </span>
+        </LegalLink>
+      </div>
 
       <p className="muted">Choices · built by one person</p>
     </div>

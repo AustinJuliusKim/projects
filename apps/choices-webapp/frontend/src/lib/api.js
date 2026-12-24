@@ -120,6 +120,10 @@ export const setOnboarded = async () =>
 export const getAdminOverview = async () =>
   post("getAdminOverview", {}, await authHeaders());
 
+// Owner-only traction counts (kill criteria). Fetched on demand, never polled.
+export const getAdminTraction = async () =>
+  post("getAdminTraction", {}, await authHeaders());
+
 // Feature flags (§10c). getFlags rides the cacheable GET path (60s
 // browser cache via the response header); the admin calls are group-gated
 // server-side.
@@ -143,6 +147,10 @@ export const createPortalSession = async () =>
 // In-app "Cancel subscription" (the Cutty page): cancels at period end.
 export const cancelSubscription = async () =>
   post("cancelSubscription", {}, await authHeaders());
+// In-app account deletion. A plain post: the user retries by hand, and every
+// server step is idempotent.
+export const deleteAccount = async () =>
+  post("deleteAccount", { confirm: true }, await authHeaders());
 // Owner-only premium backfill (AdminView). Defaults to the caller's own
 // account; reconciles the real Stripe customer/sub by email when live.
 export const adminSetPremium = async (payload = {}) =>

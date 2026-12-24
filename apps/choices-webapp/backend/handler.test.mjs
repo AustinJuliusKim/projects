@@ -9,7 +9,13 @@ import {
   GetCommand,
   PutCommand,
   TransactWriteCommand,
+  ScanCommand,
+  UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
+import {
+  CognitoIdentityProviderClient,
+  AdminDeleteUserCommand,
+} from "@aws-sdk/client-cognito-identity-provider";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { handler } from "./handler.mjs";
 import { createGame, applyElimination } from "./game.mjs";
@@ -40,6 +46,7 @@ function fakeVerifier() {
 
 const ddbMock = mockClient(DynamoDBDocumentClient);
 const s3Mock = mockClient(S3Client);
+const cognitoMock = mockClient(CognitoIdentityProviderClient);
 
 const CHOICES = ["Pizza", "Tacos", "Sushi", "Ramen"];
 
@@ -98,6 +105,7 @@ function txConditionError() {
 beforeEach(() => {
   ddbMock.reset();
   s3Mock.reset();
+  cognitoMock.reset();
   delete process.env.ENFORCE_ORIGIN_HEADER;
   delete process.env.ORIGIN_VERIFY_SECRET;
   delete process.env.STRIPE_SECRET_KEY;
@@ -673,6 +681,7 @@ test("signed-in claimSeat links the seat; anonymous claim unlinks it", async () 
     .on(GetCommand, { Key: { pk: "PAIR#abc123" } })
     .callsFake(() => ({ Item: pairingItem({ tokenB: null, userB: "old-user" }) }));
   ddbMock.on(GetCommand, { Key: { pk: "SUB#abc123#A" } }).resolves({});
+  ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({});
   ddbMock.on(TransactWriteCommand).resolves({});
 
   const signedIn = await handler(
@@ -2383,4 +2392,234 @@ test("adminListFlags requires the admin group and returns the merged view", asyn
   assert.equal(data.version, null);
   assert.equal(data.flags.ops_kill_places.enabled, false);
   assert.equal(data.flags.release_reveal_card.type, "release");
+});
+
+// --- Account deletion ---
+
+const DELETE = { action: "deleteAccount", confirm: true };
+
+const userRecord = (premium = { status: "none" }) => ({
+  pk: "USER#u-1",
+  userId: "u-1",
+  email: "u1@example.com",
+  name: "U One",
+  version: 4,
+  stats: { gamesPlayed: 2 },
+  recentGames: [],
+  premium,
+});
+const tombstone = { pk: "USER#u-1", deletedAt: 1, version: 5, ttl: 2 };
+
+const mockUser = (Item) =>
+  ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({ Item });
+
+const writes = () => [
+  ...ddbMock.commandCalls(PutCommand),
+  ...ddbMock.commandCalls(UpdateCommand),
+  ...ddbMock.commandCalls(TransactWriteCommand),
+];
+
+test("deleteAccount requires sign-in and an explicit confirm", async () => {
+  const anon = await handler(postEvent(DELETE));
+  assert.equal(anon.statusCode, 401);
+  assert.equal(JSON.parse(anon.body).code, "SIGN_IN_REQUIRED");
+
+  const unconfirmed = await handler(
+    postEvent({ action: "deleteAccount", confirm: "true" }, AUTH)
+  );
+  assert.equal(unconfirmed.statusCode, 400);
+  assert.equal(JSON.parse(unconfirmed.body).code, "CONFIRM_REQUIRED");
+  assert.equal(writes().length, 0);
+  assert.equal(cognitoMock.calls().length, 0);
+});
+
+test("deleteAccount erases nothing when Stripe fails", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_x";
+  _setStripeForTests({
+    customers: { del: async () => { throw stripeError("StripeAPIError"); } },
+  });
+  mockUser(userRecord({ status: "active", stripeCustomerId: "cus_1" }));
+
+  const res = await handler(postEvent(DELETE, AUTH));
+  assert.equal(res.statusCode, 502);
+  assert.equal(writes().length, 0);
+  assert.equal(ddbMock.commandCalls(ScanCommand).length, 0);
+  assert.equal(cognitoMock.calls().length, 0);
+});
+
+test("deleteAccount: Stripe, then tombstone, then unlink, then Cognito", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_x";
+  const order = [];
+  _setStripeForTests({
+    customers: { del: async (id) => { order.push(`stripe:${id}`); } },
+  });
+  mockUser(userRecord({ status: "active", stripeCustomerId: "cus_1" }));
+  ddbMock.on(PutCommand).callsFake(() => { order.push("tombstone"); return {}; });
+  ddbMock
+    .on(ScanCommand)
+    .resolvesOnce({
+      Items: [{ pk: "PAIR#abc123", userA: "u-1", userB: "u-2" }],
+      LastEvaluatedKey: { pk: "PAIR#abc123" },
+    })
+    .resolves({
+      Items: [
+        { pk: "GAME#abc123#1", players: { A: "u-1", B: "u-2" } },
+        { pk: "GAME#solo#1", players: { A: null, B: "u-1" } },
+      ],
+    });
+  ddbMock.on(UpdateCommand).callsFake(() => { order.push("unlink"); return {}; });
+  cognitoMock.on(AdminDeleteUserCommand).callsFake(() => { order.push("cognito"); return {}; });
+
+  const res = await handler(postEvent(DELETE, AUTH));
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), { ok: true });
+  assert.deepEqual(order, [
+    "stripe:cus_1", "tombstone", "unlink", "unlink", "unlink", "cognito",
+  ]);
+
+  const put = ddbMock.commandCalls(PutCommand)[0].args[0].input;
+  assert.deepEqual(Object.keys(put.Item).sort(), ["deletedAt", "pk", "ttl", "version"]);
+  assert.equal(put.Item.version, 5);
+  assert.equal(put.Item.ttl, Math.floor(put.Item.deletedAt / 1000) + 7 * 24 * 3600);
+
+  const [pair, shared, solo] = ddbMock
+    .commandCalls(UpdateCommand)
+    .map((c) => c.args[0].input);
+  // Only this seat is nulled; the version bump defeats in-flight moves.
+  assert.equal(pair.UpdateExpression, "SET #seat = :null ADD #v :one");
+  assert.equal(pair.ExpressionAttributeNames["#seat"], "userA");
+  assert.equal(pair.ExpressionAttributeNames["#v"], "version");
+  assert.equal(pair.ConditionExpression, "#seat = :u");
+  // A partner remains: the game is kept. Nobody remains: it gets a ttl.
+  assert.equal(shared.ExpressionAttributeNames["#seat"], "A");
+  assert.equal(shared.ExpressionAttributeValues[":ttl"], undefined);
+  assert.equal(solo.ExpressionAttributeNames["#seat"], "B");
+  assert.ok(solo.ExpressionAttributeValues[":ttl"] > 0);
+
+  // No cognito:username claim on this token -> falls back to the sub.
+  assert.equal(cognitoMock.commandCalls(AdminDeleteUserCommand)[0].args[0].input.Username, "u-1");
+});
+
+test("deleteAccount finds an unrecorded paying customer by email", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_x";
+  const deleted = [];
+  _setStripeForTests({
+    ...fakeStripe(),
+    customers: {
+      list: async () => ({ data: [{ id: "cus_found" }] }),
+      del: async (id) => deleted.push(id),
+    },
+  });
+  mockUser(userRecord({ status: "past_due" }));
+  ddbMock.on(PutCommand).resolves({});
+  ddbMock.on(ScanCommand).resolves({ Items: [] });
+
+  const res = await handler(postEvent(DELETE, AUTH));
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(deleted, ["cus_found"]);
+});
+
+test("deleteAccount retry on a tombstoned account finishes the job", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_x"; // no Stripe fake: must not be called
+  mockUser(tombstone);
+  ddbMock.on(ScanCommand).resolves({ Items: [{ pk: "PAIR#abc123", userA: "u-1", userB: "u-1" }] });
+  ddbMock.on(UpdateCommand).rejectsOnce(conditionalCheckError()).resolves({});
+  const gone = new Error("gone");
+  gone.name = "UserNotFoundException";
+  cognitoMock.on(AdminDeleteUserCommand).rejects(gone);
+
+  const res = await handler(postEvent(DELETE, AUTH));
+  assert.equal(res.statusCode, 200);
+  assert.equal(ddbMock.commandCalls(PutCommand).length, 0);
+  assert.equal(ddbMock.commandCalls(UpdateCommand).length, 2); // both seats
+});
+
+test("subscription.deleted after deletion does not recreate the user", async () => {
+  process.env.STRIPE_SECRET_KEY = "sk_test_x";
+  _setStripeForTests(
+    fakeStripe({
+      type: "customer.subscription.deleted",
+      data: { object: { id: "sub_1", customer: "cus_1", metadata: { userId: "u-1" } } },
+    })
+  );
+  mockUser(tombstone);
+  ddbMock.on(PutCommand).resolves({});
+
+  const res = await handler(webhookEvent({}, { "stripe-signature": "valid-sig" }));
+  assert.equal(res.statusCode, 200);
+  const items = ddbMock.commandCalls(PutCommand).map((c) => c.args[0].input.Item);
+  assert.deepEqual(items.map((i) => i.type), ["sub_cancelled"]);
+});
+
+test("completing a game does not recreate a deleted user or re-archive their id", async () => {
+  ddbMock.on(GetCommand).resolves({});
+  ddbMock
+    .on(GetCommand, { Key: { pk: "PAIR#abc123" } })
+    .resolves({ Item: nearlyWonPairing({ userA: "u-1", userB: null }) });
+  mockUser(tombstone);
+  ddbMock.on(TransactWriteCommand).resolves({});
+  ddbMock.on(PutCommand).resolves({});
+
+  const res = await handler(
+    postEvent({
+      action: "eliminate", pairingId: "abc123", role: "B", token: "tok-b",
+      gameNumber: 1, index: 2,
+    })
+  );
+  assert.equal(res.statusCode, 200);
+  const tx = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input;
+  const items = tx.TransactItems.map((t) => t.Put.Item);
+  assert.ok(!items.some((i) => i.pk === "USER#u-1"));
+  const archive = items.find((i) => i.pk.startsWith("GAME#"));
+  assert.deepEqual(archive.players, { A: null, B: null });
+  assert.ok(archive.ttl > 0);
+});
+
+test("a leftover token cannot recreate a deleted account, and links no seat", async () => {
+  mockUser(tombstone);
+  ddbMock
+    .on(GetCommand, { Key: { pk: "CODE#PLUM-42" } })
+    .resolves({ Item: { pairingId: "abc123" } });
+  ddbMock.on(GetCommand, { Key: { pk: "PAIR#abc123" } }).resolves({ Item: pairingItem() });
+  ddbMock.on(TransactWriteCommand).resolves({});
+
+  for (const action of ["getMe", "setOnboarded"]) {
+    const res = await handler(postEvent({ action }, AUTH));
+    assert.equal(res.statusCode, 401, action);
+    assert.equal(JSON.parse(res.body).code, "ACCOUNT_DELETED", action);
+  }
+  assert.equal(writes().length, 0);
+
+  const claim = await handler(
+    postEvent({ action: "claimSeat", code: "PLUM-42", seat: "A" }, AUTH)
+  );
+  assert.equal(claim.statusCode, 200);
+  const tx = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input;
+  assert.equal(tx.TransactItems[0].Put.Item.userA, null);
+});
+
+// --- Traction panel ---
+
+test("getAdminTraction is owner-gated and returns no ids", async () => {
+  assert.equal((await handler(postEvent({ action: "getAdminTraction" }))).statusCode, 401);
+  process.env.ADMIN_SUBS = "someone-else";
+  assert.equal((await handler(postEvent({ action: "getAdminTraction" }, AUTH))).statusCode, 403);
+  assert.equal(ddbMock.commandCalls(ScanCommand).length, 0);
+
+  process.env.ADMIN_SUBS = "u-1";
+  ddbMock.on(ScanCommand).resolves({
+    Items: [
+      { pk: "GAME#secretpair#1", pairingId: "secretpair", number: 1, completedAt: Date.now() },
+      { pk: "USER#secretuser", premium: { status: "active", stripeSubId: "sub_secret" } },
+    ],
+  });
+  const res = await handler(postEvent({ action: "getAdminTraction" }, AUTH));
+  delete process.env.ADMIN_SUBS;
+  assert.equal(res.statusCode, 200);
+  const body = JSON.parse(res.body);
+  assert.equal(body.gamesCompleted30d, 1);
+  assert.equal(body.payingSubscribers, 1);
+  assert.ok(!res.body.includes("secret"));
+  const scan = ddbMock.commandCalls(ScanCommand)[0].args[0].input;
+  assert.doesNotMatch(scan.ProjectionExpression, /token|code|email|name\b/i);
 });
