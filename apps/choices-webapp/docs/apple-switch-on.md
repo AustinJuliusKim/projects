@@ -101,7 +101,7 @@ months, so the server has to keep working with old ones.
 - **Retire old versions with `MinIosVersion`.** Older installs then see an
   "Update Choices" screen at their next launch. Set it only once the newer
   version is live in the App Store. Needs `AppleAppId` for the store button.
-- **Don't turn on the firewall's CAPTCHA rules** (`EnforcementMode=Enforce` in
+- **Don't turn on the firewall's CAPTCHA rules** (`BotRuleMode=Enforce` in
   `ops/edge-waf.yaml`) as they stand. The app can't show a CAPTCHA, and neither
   can the website yet, so nobody could create a game.
 - **Hidden Apple emails.** Someone who hides their email and then pays on the
