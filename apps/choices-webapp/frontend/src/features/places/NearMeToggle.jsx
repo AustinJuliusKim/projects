@@ -2,6 +2,8 @@ import React, { useEffect } from "react";
 import { MapPin } from "lucide-react";
 import { useNearMe, disableNearMe, requestNearMe, initNearMe } from "@/features/places/nearMeStore.js";
 import { getProfile } from "@/lib/auth.js";
+import { premiumEnabled } from "@/lib/iap.js";
+import { isNative } from "@/lib/platform.js";
 import { readStreak } from "@/lib/streakCache.js";
 
 const PLACES_ENABLED = import.meta.env.VITE_PLACES_ENABLED === "true";
@@ -26,6 +28,7 @@ export default function NearMeToggle() {
   // screen instead of firing an unsolicited geolocation prompt.
   const premium = !!readStreak(getProfile()?.sub)?.premium;
   if (!premium) {
+    if (isNative && !premiumEnabled) return null; // nothing to upsell
     return (
       <button
         type="button"

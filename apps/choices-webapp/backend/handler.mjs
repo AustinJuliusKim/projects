@@ -8,9 +8,11 @@
 // subscribe | linkClick | getMe | setOnboarded | createCheckoutSession
 // | createPortalSession | getPairHistory | placesSuggest | placeDetails
 // | fillMyFour | cancelSubscription | deleteAccount | getFlags | track
+// | syncApplePurchases
 // Admin: getAdminOverview | getAdminTraction | adminSetPremium |
 // adminListFlags | adminSetFlag
-// (+ POST /api/stripe-webhook, routed by path, raw-body signature verified)
+// (+ POST /api/stripe-webhook, routed by path, raw-body signature verified,
+// and POST /api/appstore-notifications, routed by path, signed payload verified)
 //
 // Accounts are optional: a Cognito ID token in the authorization header
 // links seats to a user (history/streaks); its absence means guest.
@@ -24,6 +26,7 @@ import {
   ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
+  DeleteCommand,
 } from "@aws-sdk/lib-dynamodb";
 import {
   CognitoIdentityProviderClient,
@@ -52,6 +55,16 @@ import {
   BillingError,
 } from "./billing.mjs";
 import { sendPush } from "./push.mjs";
+import { DEVICE_TOKEN_RE } from "./apns.mjs";
+import {
+  iapEnabled,
+  verifyTransaction,
+  verifyNotification,
+  mergeApple,
+  appleActive,
+  appleEndsAt,
+  planForProduct,
+} from "./appstore.mjs";
 import { autocomplete, details, placesEnabled } from "./places.mjs";
 import { aiEnabled, fillFour } from "./suggestai.mjs";
 import { isClean } from "./moderation.mjs";
@@ -95,6 +108,8 @@ const subPk = (pairingId, role) => `SUB#${pairingId}#${role}`;
 const gamePk = (pairingId, number) => `GAME#${pairingId}#${number}`;
 const userPk = (userId) => `USER#${userId}`;
 const histPk = (pairingId) => `HIST#${pairingId}`;
+// Which account owns an Apple subscription.
+const appleSubPk = (originalTransactionId) => `APPLESUB#${originalTransactionId}`;
 const ttlEpoch = () => Math.floor(Date.now() / 1000) + TTL_DAYS * 24 * 3600;
 
 // Human-friendly join code: WORD-NN (e.g. "PLUM-42").
@@ -152,9 +167,14 @@ export async function handler(event) {
       return await ogPreviewPage(null);
     }
   }
-  if (method === "POST" && path.endsWith("/stripe-webhook")) {
+  const webhook = path.endsWith("/stripe-webhook")
+    ? doStripeWebhook
+    : path.endsWith("/appstore-notifications")
+      ? doAppStoreNotification
+      : null;
+  if (method === "POST" && webhook) {
     try {
-      return reply(200, await doStripeWebhook(event));
+      return reply(200, await webhook(event));
     } catch (err) {
       if (err instanceof BillingError) {
         return reply(err.status, { error: err.message, code: err.code });
@@ -221,6 +241,8 @@ export async function handler(event) {
         return reply(200, await doCreatePortalSession(user));
       case "cancelSubscription":
         return reply(200, await doCancelSubscription(user));
+      case "syncApplePurchases":
+        return reply(200, await doSyncApplePurchases(user, body));
       case "deleteAccount":
         return reply(200, await doDeleteAccount(user, body));
       case "getAdminOverview":
@@ -230,7 +252,7 @@ export async function handler(event) {
       case "adminSetPremium":
         return reply(200, await doAdminSetPremium(user, body));
       case "getFlags":
-        return reply(200, { flags: await publicFlags() }, FLAGS_HEADERS);
+        return reply(200, { flags: await publicFlags(), ...iosRequirement() }, FLAGS_HEADERS);
       case "adminListFlags":
         return reply(200, await doAdminListFlags(user));
       case "adminSetFlag":
@@ -662,12 +684,21 @@ async function doSubscribe(body) {
   const { pairingId, role, token, subscription } = body;
   const pairing = await loadPairing(pairingId);
   assertToken(pairing, role, token);
-  if (!subscription?.endpoint) throw new HttpError(400, "Missing subscription");
+  let stored = subscription;
+  if (subscription?.platform === "ios") {
+    const { deviceToken } = subscription;
+    if (typeof deviceToken !== "string" || !DEVICE_TOKEN_RE.test(deviceToken)) {
+      throw new HttpError(400, "Bad device token");
+    }
+    stored = { platform: "ios", deviceToken };
+  } else if (!subscription?.endpoint) {
+    throw new HttpError(400, "Missing subscription");
+  }
 
   await ddb.send(
     new PutCommand({
       TableName: TABLE,
-      Item: { pk: subPk(pairingId, role), subscription, ttl: ttlEpoch() },
+      Item: { pk: subPk(pairingId, role), subscription: stored, ttl: ttlEpoch() },
     })
   );
   return { ok: true };
@@ -964,8 +995,27 @@ async function bumpUserAiUses(userId, month) {
 // historyLocked are the upsell teaser flags.
 const FREE_RECENT_GAMES = 10;
 
-function isPremium(item) {
+function stripeActive(item) {
   return ["active", "past_due"].includes(item.premium?.status);
+}
+
+function isPremium(item) {
+  return stripeActive(item) || appleActive(item.applePremium);
+}
+
+// What the client is told. Stripe shows when it is active (or when there is
+// nothing from Apple); an Apple entitlement is marked with its source.
+function effectivePremium(item) {
+  const apple = item.applePremium;
+  if (!stripeActive(item) && appleActive(apple)) {
+    return {
+      status: "active",
+      source: "apple",
+      currentPeriodEnd: appleEndsAt(apple),
+      cancelAtPeriodEnd: apple.autoRenew === false,
+    };
+  }
+  return item.premium ?? { status: "none" };
 }
 
 async function doGetMe(user) {
@@ -980,7 +1030,8 @@ async function doGetMe(user) {
       email: item.email ?? user.email,
       name: item.name ?? user.name,
     },
-    premium: item.premium ?? { status: "none" },
+    premium: effectivePremium(item),
+    appleSubscription: appleActive(item.applePremium),
     stats: premium
       ? {
           gamesPlayed: stats.gamesPlayed,
@@ -1066,6 +1117,17 @@ function assertFlagAdmin(user) {
 // CachingDisabled policy under the pricing plan (see template.yaml), so today
 // this header only drives browser caching; §10c accepts 60s-2min propagation.
 const FLAGS_HEADERS = { "cache-control": "public, max-age=60" };
+
+// The oldest iOS app still supported, sent along with the flags every install
+// already fetches at launch. Nothing is added while MIN_IOS_VERSION is blank or
+// malformed, so a typo can't lock anyone out.
+function iosRequirement() {
+  const minVersion = process.env.MIN_IOS_VERSION ?? "";
+  if (!/^\d+(\.\d+)*$/.test(minVersion)) return {};
+  const appId = process.env.APPLE_APP_ID ?? "";
+  const storeUrl = /^\d+$/.test(appId) ? `https://apps.apple.com/app/id${appId}` : null;
+  return { ios: { minVersion, storeUrl } };
+}
 
 async function doAdminListFlags(user) {
   assertFlagAdmin(user);
@@ -1172,7 +1234,9 @@ async function doGetAdminTraction(user) {
   const items = await scanAll({
     ProjectionExpression:
       "pk, pairingId, #n, completedAt, choices, gameNumber, game.choices, " +
-      "premium.#s, premium.stripeSubId, premium.cancelAtPeriodEnd, deletedAt",
+      "premium.#s, premium.stripeSubId, premium.cancelAtPeriodEnd, deletedAt, " +
+      "applePremium.expiresAt, applePremium.graceExpiresAt, applePremium.revokedAt, " +
+      "applePremium.autoRenew, applePremium.sandbox",
     FilterExpression:
       "begins_with(pk, :pair) OR begins_with(pk, :game) OR begins_with(pk, :user)",
     ExpressionAttributeNames: { "#n": "number", "#s": "status" },
@@ -1212,6 +1276,10 @@ async function doCreateCheckoutSession(user, body) {
     throw new HttpError(400, "Billing is not enabled here.", "BILLING_DISABLED");
   }
   const item = await ensureUser(user);
+  // Never bill the same person twice.
+  if (appleActive(item.applePremium)) {
+    throw new BillingError(409, "You already have Premium.", "ALREADY_PREMIUM");
+  }
   const { url, customerId } = await createCheckoutSession(
     item,
     body.plan,
@@ -1239,6 +1307,11 @@ async function doCreatePortalSession(user) {
 // "Premium until <date>" before the webhook's final .deleted event lands.
 async function doCancelSubscription(user) {
   if (!user) throw new HttpError(401, "Sign in required.", "SIGN_IN_REQUIRED");
+  // Only Apple can cancel an Apple subscription, whether or not Stripe is on.
+  const current = await loadUser(user.sub);
+  if (current && appleActive(current.applePremium) && !stripeActive(current)) {
+    throw new BillingError(400, "Manage this subscription in your App Store settings.", "APPLE_MANAGED");
+  }
   if (!billingEnabled()) {
     throw new HttpError(400, "Billing is not enabled here.", "BILLING_DISABLED");
   }
@@ -1313,6 +1386,186 @@ async function updateUserPremium(userId, premium) {
   }
 }
 
+// --- Apple in-app purchase ---
+
+// The device sends its signed transactions; nothing is trusted until verified,
+// and nothing is written until every subscription in the batch is this user's.
+async function doSyncApplePurchases(user, body) {
+  if (!user) throw new HttpError(401, "Sign in required.", "SIGN_IN_REQUIRED");
+  if (!iapEnabled()) {
+    throw new HttpError(400, "In-app purchase is not enabled here.", "IAP_DISABLED");
+  }
+  const list = body.signedTransactions;
+  if (
+    !Array.isArray(list) ||
+    list.length < 1 ||
+    list.length > 10 ||
+    !list.every((t) => typeof t === "string")
+  ) {
+    throw new HttpError(400, "Couldn't verify that purchase.", "BAD_TRANSACTION");
+  }
+  const records = [];
+  for (const jws of list) records.push(await verifyTransaction(jws));
+
+  await ensureUser(user);
+  for (const id of new Set(records.map((r) => r.originalTransactionId))) {
+    await claimAppleSub(id, user.sub);
+  }
+  records.sort((a, b) => a.purchaseDate - b.purchaseDate || a.signedDate - b.signedDate);
+  const stored = await storeApple(user.sub, records);
+  if (!stored) throw new HttpError(401, "This account was deleted.", "ACCOUNT_DELETED");
+  return { premium: effectivePremium(stored.item), applied: stored.applied };
+}
+
+async function loadAppleOwner(originalTransactionId) {
+  const res = await ddb.send(
+    new GetCommand({
+      TableName: TABLE,
+      Key: { pk: appleSubPk(originalTransactionId) },
+      ConsistentRead: true,
+    })
+  );
+  return res.Item?.userId ?? null;
+}
+
+// One subscription unlocks one account. It moves only when the owner's account
+// is gone (deleted, or its record no longer exists).
+async function claimAppleSub(originalTransactionId, userId) {
+  const Item = { pk: appleSubPk(originalTransactionId), userId };
+  const inUse = () =>
+    new BillingError(409, "That subscription is linked to another account.", "APPLE_SUB_IN_USE");
+  try {
+    await ddb.send(
+      new PutCommand({
+        TableName: TABLE,
+        Item,
+        ConditionExpression: "attribute_not_exists(pk) OR userId = :u",
+        ExpressionAttributeValues: { ":u": userId },
+      })
+    );
+    return;
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") throw err;
+  }
+  const owner = await loadAppleOwner(originalTransactionId);
+  const record = owner ? await loadUser(owner) : null;
+  if (!owner || (record && !isTombstone(record))) throw inUse();
+  try {
+    await ddb.send(
+      new PutCommand({
+        TableName: TABLE,
+        Item,
+        ConditionExpression: "userId = :old",
+        ExpressionAttributeValues: { ":old": owner },
+      })
+    );
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") throw err;
+    throw inUse();
+  }
+}
+
+// Fold records into USER#.applePremium. Never creates the record and never
+// writes a tombstone: null for either.
+async function storeApple(userId, records) {
+  for (let attempt = 0; ; attempt++) {
+    const item = await loadUser(userId);
+    if (!item || isTombstone(item)) return null;
+    const applePremium = records.reduce(mergeApple, item.applePremium);
+    if (applePremium === item.applePremium) return { item, applied: false };
+    const updated = { ...item, applePremium, updatedAt: Date.now() };
+    try {
+      await ddb.send(new PutCommand(versionedPut(updated).Put));
+      return { item: updated, applied: true };
+    } catch (err) {
+      if (err?.name !== "ConditionalCheckFailedException" || attempt >= 1) throw err;
+    }
+  }
+}
+
+const APPLE_NOTIFICATIONS = new Set([
+  "SUBSCRIBED",
+  "DID_RENEW",
+  "DID_CHANGE_RENEWAL_STATUS",
+  "DID_CHANGE_RENEWAL_PREF",
+  "DID_FAIL_TO_RENEW",
+  "GRACE_PERIOD_EXPIRED",
+  "EXPIRED",
+  "OFFER_REDEEMED",
+  "RENEWAL_EXTENDED",
+  "REFUND",
+  "REFUND_REVERSED",
+  "REVOKE",
+]);
+
+async function doAppStoreNotification(event) {
+  if (!iapEnabled()) {
+    // BillingError: the webhook route maps only that class to a status.
+    throw new BillingError(400, "In-app purchase is not enabled here.", "IAP_DISABLED");
+  }
+  const raw = event.isBase64Encoded
+    ? Buffer.from(event.body ?? "", "base64").toString("utf8")
+    : event.body ?? "";
+  let signedPayload;
+  try {
+    signedPayload = JSON.parse(raw)?.signedPayload;
+  } catch {
+    // Falls through to verification, which rejects it.
+  }
+  const { type, environment, record, appAccountToken } = await verifyNotification(signedPayload);
+  // Everything from here is acknowledged, so Apple stops retrying.
+  if (!record || !APPLE_NOTIFICATIONS.has(type)) return { ok: true };
+
+  let owner = await loadAppleOwner(record.originalTransactionId);
+  if (!owner && typeof appAccountToken === "string") {
+    // The purchase set this to the buyer's Cognito sub.
+    const sub = appAccountToken.toLowerCase();
+    const item = await loadUser(sub);
+    if (item && !isTombstone(item)) {
+      try {
+        await claimAppleSub(record.originalTransactionId, sub);
+        owner = sub;
+      } catch (err) {
+        if (err?.code !== "APPLE_SUB_IN_USE") throw err;
+      }
+    }
+  }
+  const stored = owner ? await storeApple(owner, [record]) : null;
+  if (!stored || environment !== "Production") return { ok: true };
+
+  if (type === "SUBSCRIBED") {
+    await putEvent("sub_started", {
+      actorRole: "system",
+      payload: { plan: planForProduct(record.productId) },
+    });
+  } else if (
+    ["EXPIRED", "REFUND", "REVOKE"].includes(type) &&
+    // A refund of an earlier period leaves the member subscribed.
+    stored.applied &&
+    !appleActive(stored.item.applePremium)
+  ) {
+    await putEvent("sub_cancelled", { actorRole: "system", payload: {} });
+  }
+  return { ok: true };
+}
+
+// Frees the subscription for another account. It can't cancel it: only the
+// subscriber can, with Apple.
+async function releaseAppleSub(originalTransactionId, userId) {
+  try {
+    await ddb.send(
+      new DeleteCommand({
+        TableName: TABLE,
+        Key: { pk: appleSubPk(originalTransactionId) },
+        ConditionExpression: "userId = :u",
+        ExpressionAttributeValues: { ":u": userId },
+      })
+    );
+  } catch (err) {
+    if (err?.name !== "ConditionalCheckFailedException") throw err;
+  }
+}
+
 // --- Account deletion (App Store 5.1.1(v)) ---
 
 // Every step is idempotent, so a retry after a partial failure finishes the
@@ -1325,6 +1578,8 @@ async function doDeleteAccount(user, body) {
     throw new HttpError(400, "Confirm account deletion.", "CONFIRM_REQUIRED");
   }
   await endBilling(user);
+  const appleId = (await loadUser(user.sub))?.applePremium?.originalTransactionId;
+  if (appleId) await releaseAppleSub(appleId, user.sub);
   await tombstoneUser(user.sub);
   await unlinkUser(user.sub);
   await deleteCognitoUser(user.username);
@@ -1342,7 +1597,7 @@ async function endBilling(user) {
   if (customerId && (await deleteCustomer(customerId))) return;
   // No customer id, or one Stripe doesn't know (wrong mode/account): if the
   // record says they're paying, find the real customer by email.
-  if (!isPremium(item)) return;
+  if (!stripeActive(item)) return;
   const found = await reconcileByEmail(item.email ?? user.email);
   if (found?.stripeCustomerId) await deleteCustomer(found.stripeCustomerId);
 }
@@ -1376,11 +1631,17 @@ async function unlinkUser(userId) {
     ProjectionExpression: "pk, userA, userB, players",
     FilterExpression:
       "(begins_with(pk, :pair) AND (userA = :u OR userB = :u)) OR " +
-      "(begins_with(pk, :game) AND (players.A = :u OR players.B = :u))",
-    ExpressionAttributeValues: { ":pair": "PAIR#", ":game": "GAME#", ":u": userId },
+      "(begins_with(pk, :game) AND (players.A = :u OR players.B = :u)) OR " +
+      // Claims on earlier Apple subscriptions the USER# record no longer names.
+      "(begins_with(pk, :apple) AND userId = :u)",
+    ExpressionAttributeValues: { ":pair": "PAIR#", ":game": "GAME#", ":apple": "APPLESUB#", ":u": userId },
     ConsistentRead: true,
   });
   for (const item of items) {
+    if (item.pk.startsWith("APPLESUB#")) {
+      await releaseAppleSub(item.pk.slice("APPLESUB#".length), userId);
+      continue;
+    }
     for (const seat of ["A", "B"]) {
       if (item.pk.startsWith("PAIR#")) {
         if (item[`user${seat}`] === userId) await unlinkPairingSeat(item.pk, seat, userId);

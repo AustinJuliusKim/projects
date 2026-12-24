@@ -28,6 +28,36 @@ export function hydrateFlagsState(state, fetched) {
   return { flags, hydrated: true };
 }
 
+const DOTTED_VERSION = /^\d+(\.\d+)*$/;
+
+// Is `current` older than `min`? Compared number by number (1.10 > 1.9), with
+// missing segments as 0. Anything unparsable is false: never lock a player out
+// on bad data.
+export function updateRequired(current, min) {
+  if (![current, min].every((v) => typeof v === "string" && DOTTED_VERSION.test(v))) {
+    return false;
+  }
+  const a = current.split(".").map(Number);
+  const b = min.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff) return diff < 0;
+  }
+  return false;
+}
+
+// The update screen's props when the installed app is below the server's
+// minimum, else null. Every failure lets the player in.
+export async function requiredUpdate(ios, getVersion) {
+  if (!ios?.minVersion) return null;
+  try {
+    if (!updateRequired(await getVersion(), ios.minVersion)) return null;
+  } catch {
+    return null;
+  }
+  return { storeUrl: ios.storeUrl ?? null };
+}
+
 // Effective value: server-hydrated when known, caller fallback, then the
 // built-in default, then false. Never throws.
 export function resolveFlag(state, name, fallback) {

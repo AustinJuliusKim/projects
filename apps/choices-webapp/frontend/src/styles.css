@@ -1075,6 +1075,10 @@ button.game-code-line {
   margin-top: 2px;
 }
 
+.premium-badge-note {
+  flex-basis: 100%;
+}
+
 .premium-badge-actions {
   flex-basis: 100%;
   display: flex;
@@ -2227,4 +2231,21 @@ body.sheet-open .app-scroll {
 
 .legal-line a {
   color: inherit;
+}
+
+/* Sign in with Apple beside Google: white per Apple's button styles (dark
+   background), same size as the other .btn. */
+.signin-buttons {
+  width: 100%;
+}
+
+.btn.apple {
+  background: #fff;
+  color: #000;
+}
+
+.signin-buttons .muted {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  text-align: center;
 }

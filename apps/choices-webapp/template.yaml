@@ -110,6 +110,84 @@ Parameters:
     Type: String
     Default: ""
     Description: Stripe Price id for the annual premium plan ($24/yr)
+  AppleTeamId:
+    Type: String
+    Default: ""
+    Description: >
+      Apple Developer team id, shared by Sign in with Apple and APNs.
+  AppleServicesId:
+    Type: String
+    Default: ""
+    Description: >
+      Sign in with Apple Services ID (the OAuth client id). Blank = Apple
+      sign-in off; needs GoogleClientId (the user pool) too.
+  AppleSignInKeyId:
+    Type: String
+    Default: ""
+    Description: Key id of the Sign in with Apple .p8 key
+  AppleSignInPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: >
+      Sign in with Apple .p8 key body on one line, without the BEGIN/END lines.
+  NativeCallbackUrl:
+    Type: String
+    Default: ""
+    Description: >
+      OAuth redirect for the native app (e.g.
+      com.austinjuliuskim.choices://auth), added to the callback and logout
+      URLs. Blank = web only.
+  ApnsKeyId:
+    Type: String
+    Default: ""
+    Description: >
+      Key id of the APNs .p8 key. Blank (or a blank ApnsPrivateKey or
+      AppleTeamId) = native push dormant.
+  ApnsPrivateKey:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: APNs .p8 key body on one line, without the BEGIN/END lines.
+  ApnsTopic:
+    Type: String
+    Default: com.austinjuliuskim.choices
+    Description: iOS bundle id (APNs topic, and the in-app purchase bundle id)
+  ApnsEnvironment:
+    Type: String
+    Default: production
+    AllowedValues: [production, sandbox]
+    Description: >
+      APNs host. sandbox only for builds signed for development.
+  AppleIapProductMonthly:
+    Type: String
+    Default: ""
+    Description: >
+      App Store product id of the monthly subscription. In-app purchase stays
+      off until both product ids and AppleAppId are set.
+  AppleIapProductAnnual:
+    Type: String
+    Default: ""
+    Description: App Store product id of the annual subscription
+  AppleAppId:
+    Type: String
+    Default: ""
+    Description: Numeric App Store id of the app (App Store Connect, App Information)
+  AppleIapAllowSandbox:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      Accept sandbox purchases. Must be true during App Review, which buys in
+      the sandbox against production.
+  MinIosVersion:
+    Type: String
+    Default: ""
+    Description: >
+      Oldest iOS app version (dotted, e.g. 1.2) still allowed to play. Older
+      installs see an "update the app" screen; the web app is unaffected.
+      Blank or not a dotted version = no minimum. The App Store button needs
+      AppleAppId. Raise it only once the newer version is live in the store.
   AnonSalt:
     Type: String
     NoEcho: true
@@ -167,6 +245,10 @@ Conditions:
   HasWebAcl: !Not [!Equals [!Ref WebAclArn, ""]]
   HasOriginSecret: !Not [!Equals [!Ref OriginVerifySecret, ""]]
   HasCognito: !Not [!Equals [!Ref GoogleClientId, ""]]
+  HasAppleSignIn: !And
+    - !Condition HasCognito
+    - !Not [!Equals [!Ref AppleServicesId, ""]]
+  HasNativeCallback: !Not [!Equals [!Ref NativeCallbackUrl, ""]]
   HasPlacesKey: !Not [!Equals [!Ref PlacesApiKey, ""]]
   HasBedrock: !Not [!Equals [!Ref BedrockModelId, ""]]
 
@@ -227,6 +309,17 @@ Resources:
           PLACES_API_KEY: !Ref PlacesApiKey
           BEDROCK_MODEL_ID: !Ref BedrockModelId
           ADMIN_SUBS: !Ref AdminSubs
+          APPLE_TEAM_ID: !Ref AppleTeamId
+          APNS_KEY_ID: !Ref ApnsKeyId
+          APNS_PRIVATE_KEY: !Ref ApnsPrivateKey
+          APNS_TOPIC: !Ref ApnsTopic
+          APNS_ENVIRONMENT: !Ref ApnsEnvironment
+          APPLE_BUNDLE_ID: !Ref ApnsTopic
+          APPLE_APP_ID: !Ref AppleAppId
+          MIN_IOS_VERSION: !Ref MinIosVersion
+          APPLE_IAP_PRODUCT_MONTHLY: !Ref AppleIapProductMonthly
+          APPLE_IAP_PRODUCT_ANNUAL: !Ref AppleIapProductAnnual
+          APPLE_IAP_ALLOW_SANDBOX: !Ref AppleIapAllowSandbox
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref GamesTable
@@ -260,8 +353,8 @@ Resources:
             - authorization
           MaxAge: 300
 
-  # --- Accounts: Cognito user pool, Google-federated only (v1). Sign in with
-  # Apple joins when the Apple Developer enrollment lands (iOS Phase B). ---
+  # --- Accounts: Cognito user pool, federated only: Google, plus Sign in with
+  # Apple once AppleServicesId is set. ---
   # Flag-management group (§10c): membership grants the admin flag surface
   # (adminListFlags/adminSetFlag + the #/admin flags panel). Declarative so
   # both stacks get it via CI; adding USERS to the group stays a manual op
@@ -301,6 +394,24 @@ Resources:
         name: name
         username: sub
 
+  AppleIdp:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasAppleSignIn
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: SignInWithApple
+      ProviderType: SignInWithApple
+      ProviderDetails:
+        client_id: !Ref AppleServicesId
+        team_id: !Ref AppleTeamId
+        key_id: !Ref AppleSignInKeyId
+        private_key: !Ref AppleSignInPrivateKey
+        authorize_scopes: "email name"
+      AttributeMapping:
+        email: email
+        name: name
+        username: sub
+
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Condition: HasCognito
@@ -309,12 +420,22 @@ Resources:
       UserPoolId: !Ref UserPool
       ClientName: web
       GenerateSecret: false # public SPA client, PKCE
-      SupportedIdentityProviders: [Google]
+      # The Ref (not a literal name) makes the client wait for the provider.
+      SupportedIdentityProviders: !If
+        - HasAppleSignIn
+        - [Google, !Ref AppleIdp]
+        - [Google]
       AllowedOAuthFlows: [code]
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthScopes: [openid, email, profile]
-      CallbackURLs: [!Ref CognitoCallbackUrl]
-      LogoutURLs: [!Ref CognitoCallbackUrl]
+      CallbackURLs: !If
+        - HasNativeCallback
+        - [!Ref CognitoCallbackUrl, !Ref NativeCallbackUrl]
+        - [!Ref CognitoCallbackUrl]
+      LogoutURLs: !If
+        - HasNativeCallback
+        - [!Ref CognitoCallbackUrl, !Ref NativeCallbackUrl]
+        - [!Ref CognitoCallbackUrl]
 
   UserPoolDomain:
     Type: AWS::Cognito::UserPoolDomain
@@ -740,6 +861,9 @@ Outputs:
     Description: Public SPA client id (VITE_COGNITO_CLIENT_ID)
     Condition: HasCognito
     Value: !Ref UserPoolClient
+  AppleSignInEnabled:
+    Description: Whether Sign in with Apple is live (VITE_APPLE_SIGNIN_ENABLED)
+    Value: !If [HasAppleSignIn, "true", "false"]
   PlacesEnabled:
     Description: Whether the Places typeahead layer is live (VITE_PLACES_ENABLED)
     Value: !If [HasPlacesKey, "true", "false"]

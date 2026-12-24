@@ -71,7 +71,7 @@ function Traction({ data }) {
         title="Paying subscribers"
         value={data.payingSubscribers}
         target={`target ${targets.payingSubscribers}`}
-        hint="Accounts with a live Stripe subscription. Complimentary grants don't count."
+        hint="Accounts with a live paid subscription. Complimentary grants don't count."
       />
       <Criterion
         title="Games that loop"

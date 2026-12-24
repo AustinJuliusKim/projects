@@ -10,6 +10,7 @@ const TTL = 30_000;
 
 let cache = null; // { data, at }
 let inflight = null;
+let generation = 0; // bumped on invalidate, so an older fetch can't write back
 const subscribers = new Set();
 
 function notify() {
@@ -23,15 +24,17 @@ export function fetchMe({ force = false } = {}) {
     return Promise.resolve(cache.data);
   }
   if (!inflight) {
+    const started = generation;
     inflight = getMe()
       .then((data) => {
+        if (started !== generation) return data;
         cache = { data, at: Date.now() };
         inflight = null;
         notify();
         return data;
       })
       .catch((err) => {
-        inflight = null;
+        if (started === generation) inflight = null;
         throw err;
       });
   }
@@ -42,6 +45,14 @@ export function fetchMe({ force = false } = {}) {
 // next fetch is guaranteed fresh.
 export function invalidateMe() {
   cache = null;
+  inflight = null;
+  generation++;
+}
+
+// Refetch after the server-side entitlement changed, and update mounted views.
+export function reloadMe() {
+  invalidateMe();
+  return fetchMe();
 }
 
 // Guest discipline: hard-returns without ever calling the API when there's

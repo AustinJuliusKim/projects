@@ -10,6 +10,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@apple/app-store-server-library": "^4.0.0",
     "@aws-sdk/client-bedrock-runtime": "^3.620.0",
     "@aws-sdk/client-cognito-identity-provider": "^3.620.0",
     "@aws-sdk/client-dynamodb": "^3.620.0",

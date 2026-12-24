@@ -1,13 +1,16 @@
 // Service worker registration + Web Push subscription helpers.
 import { subscribe as apiSubscribe, track } from "@/lib/api.js";
 import { isNative } from "@/lib/platform.js";
+import { registerNativeToken } from "@/lib/pushCore.mjs";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+// Off by default: needs a paid-team build with the push entitlement.
+const NATIVE_PUSH = import.meta.env.VITE_NATIVE_PUSH_ENABLED === "true";
 
 export function pushSupported() {
-  // Web Push never applies in the Capacitor shell (no SW; APNs is a future
-  // native path). The feature checks would be false there anyway.
-  return !isNative && "serviceWorker" in navigator && "PushManager" in window;
+  // Web Push never applies in the Capacitor shell (no SW): it uses APNs.
+  if (isNative) return NATIVE_PUSH;
+  return "serviceWorker" in navigator && "PushManager" in window;
 }
 
 // iOS *browser* detection: gates the "Add to Home Screen" hints, which make
@@ -39,7 +42,9 @@ export async function registerServiceWorker() {
 // Scoped to the PAIRING so notifications work across rematches.
 // Returns true if a subscription was registered.
 export async function enablePush(pairingId, role, token) {
-  if (!pushSupported() || !VAPID_PUBLIC_KEY) return false;
+  if (!pushSupported()) return false;
+  if (isNative) return enableNativePush(pairingId, role, token);
+  if (!VAPID_PUBLIC_KEY) return false;
 
   const hadPrompt = Notification.permission === "default";
   const permission = await Notification.requestPermission();
@@ -59,6 +64,17 @@ export async function enablePush(pairingId, role, token) {
     });
   }
   await apiSubscribe(pairingId, role, token, sub.toJSON());
+  return true;
+}
+
+async function enableNativePush(pairingId, role, token) {
+  const { PushNotifications } = await import("@capacitor/push-notifications");
+  const deviceToken = await registerNativeToken(PushNotifications, {
+    onPrompt: (result) =>
+      track("push_permission_result", { result }, { pairingId, role, token }),
+  });
+  if (!deviceToken) return false;
+  await apiSubscribe(pairingId, role, token, { platform: "ios", deviceToken });
   return true;
 }
 

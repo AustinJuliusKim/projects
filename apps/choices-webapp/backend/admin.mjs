@@ -6,6 +6,7 @@
 // This is the load-bearing enforcement of constitution rules 6 & 9 ("no
 // tracking", "nothing that converts play into evidence") for the dashboard —
 // anonymous aggregates only, no identifiable per-user view.
+import { appleActive } from "./appstore.mjs";
 
 const DEFAULT_CHOICE_FLOOR = 3;
 const TOP_CHOICES_CAP = 15;
@@ -57,9 +58,18 @@ export function aggregateTraction(items = [], { now = Date.now() } = {}) {
       if (it.deletedAt != null) continue;
       accounts += 1;
       const { status, stripeSubId, cancelAtPeriodEnd } = it.premium ?? {};
-      if (stripeSubId && ["active", "past_due"].includes(status)) {
+      const stripePaying = Boolean(stripeSubId) && ["active", "past_due"].includes(status);
+      // Sandbox purchases (TestFlight, App Review) are not money.
+      const applePaying = !it.applePremium?.sandbox && appleActive(it.applePremium, now);
+      if (stripePaying || applePaying) {
         subs.payingSubscribers += 1;
-        if (cancelAtPeriodEnd) subs.cancelling += 1;
+        // Churning only if every subscription they pay for is ending.
+        if (
+          (!stripePaying || cancelAtPeriodEnd) &&
+          (!applePaying || it.applePremium.autoRenew === false)
+        ) {
+          subs.cancelling += 1;
+        }
       } else if (!stripeSubId && status === "active") {
         subs.complimentary += 1;
       }

@@ -19,7 +19,9 @@ import { initRum } from "@/lib/rum.js";
 import { track } from "@/lib/api.js";
 import { loadIdentity } from "@/lib/storage.js";
 import { isNative } from "@/lib/platform.js";
-import { handleRedirect, authEnabled, getProfile } from "@/lib/auth.js";
+import { handleRedirect, initNativeAuth, onAuthChange, getProfile } from "@/lib/auth.js";
+import { premiumEnabled, startIapSync } from "@/lib/iap.js";
+import { invalidateMe } from "@/hooks/useMe.js";
 import { FlagsProvider } from "@/lib/flags.jsx";
 import "@/styles.css";
 
@@ -78,10 +80,10 @@ function App() {
     if (hash.startsWith("#/history")) {
       return <HistoryView />;
     }
-    // Native shell (and any web build without Cognito configured) never
-    // shows the Premium tab — an unmatched hash falls through to the rows
-    // below (the identity gate, then Landing).
-    if (authEnabled && hash.startsWith("#/premium")) {
+    // Without a way to buy (no Cognito on web, no App Store products on
+    // native) there's no Premium tab — an unmatched hash falls through to the
+    // rows below (the identity gate, then Landing).
+    if (premiumEnabled && hash.startsWith("#/premium")) {
       return <PremiumView />;
     }
     if (hash.startsWith("#/settings")) {
@@ -163,10 +165,31 @@ function App() {
   );
 }
 
+// Remounts the app when native sign-in or sign-out changes the session (web
+// does both with a full page load).
+function Root() {
+  const [epoch, setEpoch] = useState(0);
+  useEffect(
+    () =>
+      onAuthChange((type) => {
+        invalidateMe();
+        if (type === "signedIn") {
+          window.location.hash = "#/history";
+          startIapSync();
+        }
+        setEpoch((n) => n + 1);
+      }),
+    []
+  );
+  return <App key={epoch} />;
+}
+
 // Service workers don't run in the Capacitor WKWebView — skip registration
-// there (push is handled natively in a future phase; polling covers turns).
+// there (push goes through APNs; polling covers turns).
 if (!isNative) registerServiceWorker();
 initRum();
+initNativeAuth().catch(() => {});
+startIapSync();
 
 // Analytics beacons (event catalog bundles A + D). Enum-only payloads by
 // contract: never an error message, stack, or URL — just the fact that a
@@ -192,7 +215,7 @@ handleRedirect()
   .finally(() => {
     createRoot(document.getElementById("root")).render(
       <FlagsProvider>
-        <App />
+        <Root />
       </FlagsProvider>
     );
   });

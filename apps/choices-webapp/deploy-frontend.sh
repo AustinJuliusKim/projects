@@ -30,6 +30,9 @@ COGNITO_CLIENT_ID="$(get_output UserPoolClientId)"
 [ "$COGNITO_DOMAIN" = "None" ] && COGNITO_DOMAIN=""
 [ "$COGNITO_CLIENT_ID" = "None" ] && COGNITO_CLIENT_ID=""
 
+APPLE_SIGNIN_ENABLED="$(get_output AppleSignInEnabled)"
+[ "$APPLE_SIGNIN_ENABLED" = "None" ] && APPLE_SIGNIN_ENABLED="false"
+
 # "true" only when the stack holds a Places key ("None" on older stacks).
 PLACES_ENABLED="$(get_output PlacesEnabled)"
 [ "$PLACES_ENABLED" = "None" ] && PLACES_ENABLED="false"
@@ -45,10 +48,10 @@ echo "Building frontend…"
 # Tip links come from the caller's environment (GitHub Actions repo vars);
 # empty values leave the tip UI hidden.
 ( cd frontend && \
-  printf 'VITE_API_URL=%s\nVITE_VAPID_PUBLIC_KEY=%s\nVITE_TIP_VENMO_URL=%s\nVITE_TIP_STRIPE_URL=%s\nVITE_COGNITO_DOMAIN=%s\nVITE_COGNITO_CLIENT_ID=%s\nVITE_PLACES_ENABLED=%s\nVITE_AI_ENABLED=%s\nVITE_RUM_MONITOR_ID=%s\nVITE_RUM_REGION=%s\nVITE_RUM_IDENTITY_POOL_ID=%s\nVITE_RUM_GUEST_ROLE_ARN=%s\n' \
+  printf 'VITE_API_URL=%s\nVITE_VAPID_PUBLIC_KEY=%s\nVITE_TIP_VENMO_URL=%s\nVITE_TIP_STRIPE_URL=%s\nVITE_COGNITO_DOMAIN=%s\nVITE_COGNITO_CLIENT_ID=%s\nVITE_PLACES_ENABLED=%s\nVITE_AI_ENABLED=%s\nVITE_RUM_MONITOR_ID=%s\nVITE_RUM_REGION=%s\nVITE_RUM_IDENTITY_POOL_ID=%s\nVITE_RUM_GUEST_ROLE_ARN=%s\nVITE_APPLE_SIGNIN_ENABLED=%s\n' \
     "$API_URL" "$VAPID_PUBLIC_KEY" "${VITE_TIP_VENMO_URL:-}" "${VITE_TIP_STRIPE_URL:-}" \
     "$COGNITO_DOMAIN" "$COGNITO_CLIENT_ID" "$PLACES_ENABLED" "$AI_ENABLED" \
-    "${VITE_RUM_MONITOR_ID:-}" "${VITE_RUM_REGION:-}" "${VITE_RUM_IDENTITY_POOL_ID:-}" "${VITE_RUM_GUEST_ROLE_ARN:-}" > .env && \
+    "${VITE_RUM_MONITOR_ID:-}" "${VITE_RUM_REGION:-}" "${VITE_RUM_IDENTITY_POOL_ID:-}" "${VITE_RUM_GUEST_ROLE_ARN:-}" "$APPLE_SIGNIN_ENABLED" > .env && \
   npm run build )
 
 echo "Uploading to s3://$BUCKET …"

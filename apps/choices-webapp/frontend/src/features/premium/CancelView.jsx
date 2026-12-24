@@ -1,14 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { cancelSubscription } from "@/lib/api.js";
 import { authEnabled, hasSession } from "@/lib/auth.js";
 import { useMe, invalidateMe } from "@/hooks/useMe.js";
 import Button from "@/components/Button.jsx";
 import NavButton from "@/components/NavButton.jsx";
+import { isNative } from "@/lib/platform.js";
+import ManageAppleSubscription from "@/features/premium/ManageAppleSubscription.jsx";
 
 // The cute unsubscribe page (reached from the Premium badge). Cutty makes a
 // cheeky plea, then a single Confirm sets cancel_at_period_end at Stripe — the
-// member keeps Premium until the paid period ends. Web-only, like the rest of
-// the billing surface.
+// member keeps Premium until the paid period ends. Apple-billed members are
+// sent to Apple instead, and the iOS app never offers a Stripe cancel.
 export default function CancelView() {
   const signedIn = hasSession();
   const { me, loading: meLoading } = useMe();
@@ -23,6 +25,12 @@ export default function CancelView() {
   // fetches (useMe hard-returns), so it falls straight through to the
   // not-premium state.
   const loading = authEnabled && signedIn && meLoading;
+
+  const appleBilled = me?.premium?.source === "apple";
+  const leaveNative = isNative && !loading && !appleBilled;
+  useEffect(() => {
+    if (leaveNative) window.location.replace("#/premium");
+  }, [leaveNative]);
 
   async function confirmCancel() {
     setPhase("busy");
@@ -39,6 +47,8 @@ export default function CancelView() {
   }
 
   const fmt = (ms) => (ms ? new Date(ms).toLocaleDateString() : null);
+
+  if (leaveNative) return null;
 
   return (
     <div className="container cancel-view">
@@ -65,6 +75,17 @@ export default function CancelView() {
         </>
       ) : loading ? (
         <p className="muted" aria-busy="true">Loading…</p>
+      ) : appleBilled ? (
+        <>
+          <h1>Billed by Apple</h1>
+          <p className="muted">
+            Manage or cancel Premium in your App Store subscriptions.
+          </p>
+          <ManageAppleSubscription />
+          <NavButton variant="primary" href="#/premium">
+            Back to my games
+          </NavButton>
+        </>
       ) : !premiumActive ? (
         <>
           <h1>Nothing to cancel</h1>

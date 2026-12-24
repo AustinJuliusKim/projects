@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getAdminOverview, adminSetPremium } from "@/lib/api.js";
 import { getProfile, signIn } from "@/lib/auth.js";
+import { isNative } from "@/lib/platform.js";
 import AdminSkeleton from "@/features/admin/AdminSkeleton.jsx";
 import StatTile from "@/features/admin/StatTile.jsx";
 import Button from "@/components/Button.jsx";
@@ -100,7 +101,8 @@ export default function AdminView() {
         <Overview data={data} stale={status === "error"} />
       )}
 
-      {(status === "ok" || status === "error") && <PremiumTools />}
+      {/* Web only: it speaks of Stripe, which the iOS app may not. */}
+      {!isNative && (status === "ok" || status === "error") && <PremiumTools />}
     </div>
   );
 }
