@@ -1,5 +1,6 @@
 // Thin fetch wrappers around the game API (Function URL or CloudFront /api).
 import { getIdToken, getProfile } from "@/lib/auth.js";
+import { APP } from "@/lib/platform.js";
 import { writeStreak } from "@/lib/streakCache.js";
 import { markOnboarded } from "@/lib/onboardingStore.js";
 
@@ -94,11 +95,11 @@ async function mutate(action, payload, headers = {}) {
 // source ("manual" | "fill4") feeds the game_created event's provenance;
 // omitted = manual.
 export const createPairing = (choices, source) =>
-  post("createPairing", { choices, ...(source ? { source } : {}) });
+  post("createPairing", { choices, app: APP, ...(source ? { source } : {}) });
 // Signed-in claims link the seat to the account (history/streaks accrue).
 // onlyIfFree: 409 SEAT_TAKEN instead of bumping the device already on the seat.
 export const claimSeat = async (code, seat, { onlyIfFree = false } = {}) =>
-  post("claimSeat", { code, seat, ...(onlyIfFree ? { onlyIfFree: true } : {}) }, await authHeaders());
+  post("claimSeat", { code, seat, app: APP, ...(onlyIfFree ? { onlyIfFree: true } : {}) }, await authHeaders());
 // Write-through to the streak cache so the corner affordance stays fresh
 // without ever fetching on its own.
 export const getMe = async () => {
@@ -169,10 +170,10 @@ export async function getState(pairingId, role, token) {
   return data;
 }
 export const eliminate = (pairingId, role, token, gameNumber, index) =>
-  mutate("eliminate", { pairingId, role, token, gameNumber, index });
+  mutate("eliminate", { pairingId, role, token, gameNumber, index, app: APP });
 // source: "fill4" | "repeat" (prefilled from last game); omitted = manual.
 export const rematch = (pairingId, role, token, choices, source) =>
-  mutate("rematch", { pairingId, role, token, choices, ...(source ? { source } : {}) });
+  mutate("rematch", { pairingId, role, token, choices, app: APP, ...(source ? { source } : {}) });
 export const subscribe = (pairingId, role, token, subscription) =>
   post("subscribe", { pairingId, role, token, subscription });
 export const linkClick = (pairingId, role, token, gameNumber, platform) =>

@@ -38,6 +38,13 @@ const LOOP_GRACE_DAYS = 3;
 // Venture Plan kill criteria, judged 90 days after iOS launch.
 const TRACTION_TARGETS = { monthlyUsers: 1000, payingSubscribers: 10, loopRate: 0.25 };
 
+// One bucket per game: a store app if either player used one, else web.
+// Games finished before tagging shipped are "unknown".
+function gameApp(apps) {
+  const used = [apps?.A, apps?.B];
+  return ["ios", "android", "web"].find((app) => used.includes(app)) ?? "unknown";
+}
+
 // items: projected PAIR#, GAME# and USER# items. Returns counts only.
 export function aggregateTraction(items = [], { now = Date.now() } = {}) {
   const pairingIdOf = (it) => it.pairingId ?? it.pk.slice("PAIR#".length);
@@ -81,13 +88,26 @@ export function aggregateTraction(items = [], { now = Date.now() } = {}) {
     if (canaries.has(pairingId)) continue;
     const number = (isGame ? it.number : it.gameNumber) ?? 0;
     latestNumber.set(pairingId, Math.max(latestNumber.get(pairingId) ?? 0, number));
-    if (isGame) games.push({ pairingId, number, completedAt: it.completedAt });
+    if (isGame) {
+      games.push({ pairingId, number, completedAt: it.completedAt, app: gameApp(it.apps) });
+    }
   }
 
   const daysAgo = (n) => now - n * DAY_MS;
   const last30 = games.filter((g) => g.completedAt >= daysAgo(30));
   const eligible = last30.filter((g) => g.completedAt <= daysAgo(LOOP_GRACE_DAYS));
   const looped = eligible.filter((g) => latestNumber.get(g.pairingId) > g.number);
+  const byApp = Object.fromEntries(
+    ["web", "ios", "android", "unknown"].map((app) => {
+      const inApp = (g) => g.app === app;
+      return [app, {
+        games: last30.filter(inApp).length,
+        pairings: new Set(last30.filter(inApp).map((g) => g.pairingId)).size,
+        eligible: eligible.filter(inApp).length,
+        looped: looped.filter(inApp).length,
+      }];
+    })
+  );
 
   return {
     gamesCompleted30d: last30.length,
@@ -101,6 +121,7 @@ export function aggregateTraction(items = [], { now = Date.now() } = {}) {
       looped: looped.length,
       rate: eligible.length ? looped.length / eligible.length : null,
     },
+    byApp,
     ...subs,
     accounts,
     targets: { ...TRACTION_TARGETS },

@@ -127,6 +127,27 @@ test("aggregateTraction: loop rate is null with nothing eligible", () => {
   assert.deepEqual(t.loop, { eligible: 0, looped: 0, rate: null });
 });
 
+test("aggregateTraction: splits games by app, a store app winning over web", () => {
+  const played = (id, apps, daysAgo = 5) => ({ ...game(id, 1, daysAgo), apps });
+  const { byApp } = aggregateTraction(
+    [
+      played("web", { A: "web", B: "web" }),
+      played("mixed", { A: "web", B: "ios" }),
+      played("android", { A: "android", B: null }),
+      played("old", undefined),
+      played("expired", { A: "ios", B: "ios" }, 31),
+      game("mixed", 2, 1),
+    ],
+    { now: NOW }
+  );
+  const one = { games: 1, pairings: 1, eligible: 1, looped: 0 };
+  assert.deepEqual(byApp.web, one);
+  assert.deepEqual(byApp.ios, { ...one, looped: 1 });
+  assert.deepEqual(byApp.android, one);
+  // "old" plus the untagged second game of "mixed", which is too young to loop.
+  assert.deepEqual(byApp.unknown, { games: 2, pairings: 2, eligible: 1, looped: 0 });
+});
+
 test("the canary is excluded from traction and the dashboard", () => {
   const canary = ["Canary Ramen", "Canary Pizza"];
   const t = aggregateTraction(

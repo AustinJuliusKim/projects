@@ -187,13 +187,13 @@ async function startGame() {
 }
 
 let actions = 0;
-async function cut({ pairingId, tokens }, state) {
+async function cut({ pairingId, tokens }, state, apps = {}) {
   const role = state.game.turn;
   const dead = new Set(state.game.eliminated.map((e) => e.index));
   const res = await ok(post({
     action: "eliminate", pairingId, role, token: tokens[role],
     gameNumber: state.gameNumber, index: CHOICES.findIndex((_, i) => !dead.has(i)),
-    actionId: `cut-${++actions}`,
+    actionId: `cut-${++actions}`, app: apps[role],
   }));
   assertState(res.state);
   return res.state;
@@ -227,6 +227,45 @@ test("1.0's requests still play a game through to a rematch", async () => {
   assertState(next.state);
   assert.equal(next.state.gameNumber, 2);
 });
+
+// `app` says which app a player used. Builds that never send it must keep
+// working, and a junk value must not be stored or fail the move.
+for (const [name, appA, appB, expected] of [
+  ["web and iOS", "web", "ios", { A: "web", B: "ios" }],
+  ["untagged", undefined, undefined, { A: null, B: null }],
+  ["junk", "web", { x: 1 }, { A: "web", B: null }],
+]) {
+  test(`a finished game records each seat's app (${name})`, async () => {
+    const apps = { A: appA, B: appB };
+    const { pairingId, code } = await ok(
+      post({ action: "createPairing", choices: CHOICES, app: appA })
+    );
+    const tokens = {};
+    let state;
+    for (const seat of ["A", "B"]) {
+      const claim = await ok(post({ action: "claimSeat", code, seat, app: apps[seat] }));
+      tokens[seat] = claim.token;
+      state = claim.state;
+    }
+    while (state.game.status === "active") {
+      state = await cut({ pairingId, tokens }, state, apps);
+    }
+    assert.equal(state.apps, undefined); // never shown to players
+
+    assert.deepEqual(table.get(`GAME#${pairingId}#1`).apps, expected);
+    const event = (type) => [...table.values()].find((item) => item.type === type).payload;
+    assert.equal(event("game_created").app, expected.A ?? undefined);
+    assert.equal(event("game_finished").app_a, expected.A ?? undefined);
+    assert.equal(event("game_finished").app_b, expected.B ?? undefined);
+
+    const next = await ok(post({
+      action: "rematch", pairingId, role: "B", token: tokens.B, choices: CHOICES,
+      actionId: `rematch-${name}`, app: appB,
+    }));
+    assertState(next.state);
+    assert.equal(event("rematch").app, expected.B ?? undefined);
+  });
+}
 
 test("getMe still carries the free, Stripe and Apple fields", async () => {
   const recent = { pairingId: "p", number: 1, winnerLabel: "Tacos", completedAt: 1 };

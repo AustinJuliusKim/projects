@@ -76,7 +76,7 @@ import {
   isCanaryRequest,
 } from "./metrics.mjs";
 import { aggregateActive, aggregateTraction, isAdmin } from "./admin.mjs";
-import { buildEvent, eventItem, EVENT_TYPES, CLIENT_EVENT_TYPES } from "./events.mjs";
+import { buildEvent, eventItem, APPS, EVENT_TYPES, CLIENT_EVENT_TYPES } from "./events.mjs";
 import {
   FLAG_DEFS,
   FLAGS_PK,
@@ -364,6 +364,18 @@ function rematchSource(body) {
   return body.source === "repeat" ? "repeat" : choiceSource(body);
 }
 
+// Which app sent this request, as an event-payload fragment. Empty for older
+// builds that don't say, and for anything unrecognized.
+function appField(body) {
+  return APPS.includes(body.app) ? { app: body.app } : {};
+}
+
+// Remember the app each seat last played from, so the finished game can be
+// counted by app. An untagged claim clears it: the seat changed device.
+function setSeatApp(pairing, role, body) {
+  pairing.apps = { ...pairing.apps, [role]: appField(body).app ?? null };
+}
+
 // Best-effort standalone event write for emitters with no pairing
 // transaction to ride (push sends, Stripe webhooks, create-screen fills).
 // Failures are logged, never surfaced — the lake is analytics, not the
@@ -402,7 +414,7 @@ async function doCreatePairing(body) {
   const created = buildEvent("game_created", {
     pairingRef: pairingId,
     actorRole: "A",
-    payload: { game_number: 1, choice_count: game.choices.length, source: choiceSource(body) },
+    payload: { game_number: 1, choice_count: game.choices.length, source: choiceSource(body), ...appField(body) },
   });
   await ddb.send(
     new TransactWriteCommand({
@@ -457,12 +469,13 @@ async function doClaimSeat(body, user) {
       pairing.tokenB = token;
       pairing.userB = userId;
     }
+    setSeatApp(pairing, seat, body);
     pairing.updatedAt = Date.now();
     pairing.ttl = ttlEpoch();
     const claimed = buildEvent("seat_claimed", {
       pairingRef: pairing.pk.slice("PAIR#".length),
       actorRole: seat,
-      payload: { seat, first_claim: firstClaim, signed_in: Boolean(userId) },
+      payload: { seat, first_claim: firstClaim, signed_in: Boolean(userId), ...appField(body) },
     });
     try {
       await savePairing(pairing, [eventItem(claimed)]);
@@ -507,6 +520,7 @@ async function doEliminate(body) {
         throw new HttpError(409, "This game has moved on.", "STALE_GAME");
       }
       pairing.game = applyElimination(pairing.game, role, index);
+      setSeatApp(pairing, role, body);
     },
     // The winning move archives the game and folds it into each signed-in
     // player's stats, all in the same transaction — rematch overwrites
@@ -618,6 +632,8 @@ async function completionItems(pairing) {
           winner_label: summary.winnerLabel,
           choices: summary.choices,
           duration_ms: Math.max(0, summary.completedAt - summary.createdAt),
+          ...(pairing.apps?.A ? { app_a: pairing.apps.A } : {}),
+          ...(pairing.apps?.B ? { app_b: pairing.apps.B } : {}),
         },
       })
     )
@@ -635,6 +651,7 @@ function archivePut(pairing, pairingId, summary, players) {
     pairingId,
     ...summary,
     players,
+    apps: { A: pairing.apps?.A ?? null, B: pairing.apps?.B ?? null },
   };
   if (!players.A && !players.B) item.ttl = ttlEpoch();
   return { Put: { TableName: TABLE, Item: item } };
@@ -653,6 +670,7 @@ async function doRematch(body) {
     pairing.game = createGame(choices, { startedBy: role, number });
     pairing.gameNumber = number;
     pairing.nextStarter = otherRole(role);
+    setSeatApp(pairing, role, body);
   },
   (pairing) => [
     eventItem(
@@ -663,6 +681,7 @@ async function doRematch(body) {
           game_number: pairing.gameNumber,
           choice_count: pairing.game.choices.length,
           source: rematchSource(body),
+          ...appField(body),
         },
       })
     ),
@@ -1233,7 +1252,7 @@ async function doGetAdminTraction(user) {
   assertAdmin(user);
   const items = await scanAll({
     ProjectionExpression:
-      "pk, pairingId, #n, completedAt, choices, gameNumber, game.choices, " +
+      "pk, pairingId, #n, completedAt, choices, apps, gameNumber, game.choices, " +
       "premium.#s, premium.stripeSubId, premium.cancelAtPeriodEnd, deletedAt, " +
       "applePremium.expiresAt, applePremium.graceExpiresAt, applePremium.revokedAt, " +
       "applePremium.autoRenew, applePremium.sandbox",

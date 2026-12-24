@@ -84,6 +84,8 @@ and restore while signed in to a different Choices account (it should refuse).
     token and send alerts through Apple."
   - Purchases: "If you subscribe in the iPhone app, Apple takes the payment. We
     receive the plan, the dates and a transaction ID, never your card."
+- **`delete-account.html`** needs: "Deleting your account does not cancel a
+  subscription bought in the iPhone app. Cancel it in your App Store settings."
 - **`terms.html`** needs: "Subscriptions bought in the iPhone app are billed by
   Apple, renew until you cancel in your App Store settings, and follow Apple's
   refund rules. Deleting your account does not cancel them."

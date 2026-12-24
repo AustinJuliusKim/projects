@@ -90,10 +90,37 @@ function Traction({ data }) {
         <StatTile num={data.complimentary} label="Complimentary Premium" />
       </div>
 
+      {data.byApp && <ByApp byApp={data.byApp} />}
+
       <p className="admin-foot">
         updated {new Date(data.generatedAt).toLocaleTimeString()}
       </p>
     </>
+  );
+}
+
+const APP_LABELS = { web: "Website", ios: "iPhone app", android: "Android app", unknown: "Not recorded" };
+
+function ByApp({ byApp }) {
+  const rows = Object.entries(APP_LABELS).filter(([app]) => byApp[app]?.games > 0);
+  return (
+    <section className="admin-panel">
+      <h2>Where games were played (30d)</h2>
+      {rows.length === 0 && <p className="muted">No finished games yet.</p>}
+      {rows.map(([app, name]) => {
+        const { games, pairings, eligible, looped } = byApp[app];
+        return (
+          <p key={app}>
+            <strong>{name}:</strong> {games} games, {pairings} pairings,{" "}
+            {percent(eligible ? looped / eligible : null)} loop
+          </p>
+        );
+      })}
+      <p className="admin-hint">
+        A game counts as iPhone or Android if either player used that app. "Not recorded" is games
+        from before this was tracked.
+      </p>
+    </section>
   );
 }
 

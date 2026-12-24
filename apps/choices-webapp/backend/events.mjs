@@ -55,6 +55,9 @@ function shape(required, optional = {}) {
 
 const gameNumber = intIn(1, 1_000_000);
 const source = oneOf("manual", "fill4");
+// Which app a player was using. Optional everywhere: older builds don't send it.
+export const APPS = Object.freeze(["web", "ios", "android"]);
+const app = oneOf(...APPS);
 // rematch only: "repeat" = started from the previous game's choices.
 const rematchSource = oneOf("manual", "fill4", "repeat");
 const layer = oneOf("pair", "trie", "places");
@@ -84,13 +87,15 @@ function anonymizeGameFinished(payload) {
 //   "none"     — never pairing-scoped
 export const EVENT_TYPES = Object.freeze({
   // Core
+  // schema_v 2 (2026-12-24): optional app.
   game_created: {
-    schema_v: 1,
-    validate: shape({ game_number: intIn(1, 1), choice_count: intIn(1, 16), source }),
+    schema_v: 2,
+    validate: shape({ game_number: intIn(1, 1), choice_count: intIn(1, 16), source }, { app }),
   },
+  // schema_v 2 (2026-12-24): optional app.
   seat_claimed: {
-    schema_v: 1,
-    validate: shape({ seat: oneOf("A", "B"), first_claim: bool, signed_in: bool }),
+    schema_v: 2,
+    validate: shape({ seat: oneOf("A", "B"), first_claim: bool, signed_in: bool }, { app }),
   },
   // schema_v 2 (2026-07-22): bounds widened for variable choice count 3–8
   // (cut_number 1–7, index/winner_index 0–7, choices 3–8 labels). Fields
@@ -99,22 +104,26 @@ export const EVENT_TYPES = Object.freeze({
     schema_v: 2,
     validate: shape({ game_number: gameNumber, cut_number: intIn(1, 7), index: intIn(0, 7) }),
   },
+  // schema_v 3 (2026-12-24): optional app_a / app_b, one per seat.
   game_finished: {
-    schema_v: 2,
+    schema_v: 3,
     validate: shape({
       game_number: gameNumber,
       winner_index: intIn(0, 7),
       winner_label: label,
       choices: gameLabels,
       duration_ms: intIn(0, 100_000_000_000),
-    }),
+    }, { app_a: app, app_b: app }),
     anonymize: anonymizeGameFinished,
   },
   // schema_v 2 (2026-12-03): source enum widened with "repeat". Fields
-  // unchanged — additive evolution.
+  // unchanged — additive evolution. schema_v 3 (2026-12-24): optional app.
   rematch: {
-    schema_v: 2,
-    validate: shape({ game_number: gameNumber, choice_count: intIn(1, 16), source: rematchSource }),
+    schema_v: 3,
+    validate: shape(
+      { game_number: gameNumber, choice_count: intIn(1, 16), source: rematchSource },
+      { app }
+    ),
   },
   push_sent: {
     schema_v: 1,
