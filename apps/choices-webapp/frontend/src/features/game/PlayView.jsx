@@ -623,6 +623,7 @@ export default function PlayView({ identity, onLeave, wantsNew = false }) {
               onShare={onShareReveal}
               onPlatformClick={onPlatformClick}
               onTip={reportLinkClick}
+              onGetApp={() => reportLinkClick("app-store")}
               onStartNewGame={() =>
                 replayLoop ? openHub({ auto: false }) : setRematchRevealed(true)
               }

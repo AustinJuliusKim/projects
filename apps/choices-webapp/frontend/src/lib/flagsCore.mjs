@@ -8,6 +8,7 @@ export const CLIENT_FLAG_DEFAULTS = Object.freeze({
   release_onboarding: false,
   release_replay_loop: false,
   release_ux_pass: false,
+  release_launch_price: false,
 });
 
 // State shape: { flags: {name: bool}, hydrated: bool }.
@@ -26,6 +27,12 @@ export function hydrateFlagsState(state, fetched) {
     if (typeof value === "boolean") flags[name] = value;
   }
   return { flags, hydrated: true };
+}
+
+// The App Store page to offer iPhone players, or null while there isn't one.
+export function appStoreUrl(res) {
+  const url = res?.iosAppUrl;
+  return typeof url === "string" && url.startsWith("https://apps.apple.com/") ? url : null;
 }
 
 const DOTTED_VERSION = /^\d+(\.\d+)*$/;

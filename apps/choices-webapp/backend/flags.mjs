@@ -60,6 +60,13 @@ export const FLAG_DEFS = Object.freeze({
     type: "release",
     public: true,
   },
+  release_ios_store_link: {
+    default: false,
+    description: "App Store link on the winner screen, for iPhone browsers. Turn on once the listing is live. Does nothing until AppleAppId is set.",
+    type: "release",
+    // Clients get the link itself (iosAppUrl), never the flag.
+    public: false,
+  },
   release_launch_price: {
     default: false,
     description: "New web subscribers pay $4.99/$29.99 (turn on when iOS launches). Does nothing until the launch price ids are set on the stack.",
