@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The site the app shows. To try the preview stack instead:
+// ./gradlew assembleDebug -PhostName=preview.choices.austinjuliuskim.com
+def hostName = providers.gradleProperty('hostName').getOrElse('choices.austinjuliuskim.com')
+
+// Upload key, kept out of git (see docs/android.md). Without it, release
+// builds are unsigned.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystore.load(it) }
+}
+
+android {
+    namespace = 'com.austinjuliuskim.choices'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.austinjuliuskim.choices'
+        minSdk = 26
+        targetSdk = 36
+        // Google Play refuses a versionCode it has already seen.
+        versionCode = 1
+        versionName = '1.0'
+
+        // ?app=android is how the site knows to hide Stripe and tips
+        // (frontend/src/lib/androidApp.mjs).
+        resValue 'string', 'launchUrl', "https://${hostName}/?app=android"
+    }
+
+    if (keystoreFile.exists()) {
+        signingConfigs {
+            release {
+                storeFile = rootProject.file(keystore['storeFile'])
+                storePassword = keystore['storePassword']
+                keyAlias = keystore['keyAlias']
+                keyPassword = keystore['keyPassword']
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.release
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
