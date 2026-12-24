@@ -7,7 +7,7 @@ import SignInButtons from "@/features/account/SignInButtons.jsx";
 import ManageAppleSubscription from "@/features/premium/ManageAppleSubscription.jsx";
 import OtherSignInHint from "@/features/premium/OtherSignInHint.jsx";
 import { useMe } from "@/hooks/useMe.js";
-import { useFlag } from "@/lib/flags.jsx";
+import { useFlag, useFlagsHydrated } from "@/lib/flags.jsx";
 import Button from "@/components/Button.jsx";
 import NavButton from "@/components/NavButton.jsx";
 import LegalLink from "@/components/LegalLink.jsx";
@@ -20,6 +20,12 @@ const PLANS = {
   monthly: { label: "Monthly", price: "$2.99/mo" },
   annual: { label: "Yearly", price: "$24/yr", note: "2 months free" },
 };
+// Same as the App Store, behind release_launch_price. The amounts charged live
+// in Stripe, so these must match the launch price ids there.
+const LAUNCH_PLANS = {
+  monthly: { label: "Monthly", price: "$4.99/mo" },
+  annual: { label: "Yearly", price: "$29.99/yr", note: "Save about 50%" },
+};
 
 // Premium tab. Apple 3.1.1 forbids pointing at external payment from the iOS
 // app, so native sells only through the App Store (NativePaywall) and shows no
@@ -28,6 +34,9 @@ const PLANS = {
 export default function PremiumView() {
   const signedIn = hasSession();
   const replayLoop = useFlag("release_replay_loop");
+  const launchPrice = useFlag("release_launch_price");
+  const pricesReady = useFlagsHydrated();
+  const plans = launchPrice ? LAUNCH_PLANS : PLANS;
   const { me, refresh, loading } = useMe();
   const [plan, setPlan] = useState("annual");
   const [busy, setBusy] = useState(false);
@@ -178,7 +187,7 @@ export default function PremiumView() {
       </p>
 
       <div className="plan-cards">
-        {Object.entries(PLANS).map(([id, p]) => (
+        {Object.entries(plans).map(([id, p]) => (
           <button
             key={id}
             type="button"
@@ -187,8 +196,8 @@ export default function PremiumView() {
             onClick={() => setPlan(id)}
           >
             <span>{p.label}</span>
-            <span className="plan-price">{p.price}</span>
-            {p.note && <span className="plan-note">{p.note}</span>}
+            <span className="plan-price">{pricesReady ? p.price : "…"}</span>
+            {pricesReady && p.note && <span className="plan-note">{p.note}</span>}
           </button>
         ))}
       </div>
@@ -197,9 +206,10 @@ export default function PremiumView() {
         <Button
           variant="primary"
           busy={busy}
-          onClick={() => go(createCheckoutSession, plan)}
+          disabled={!pricesReady}
+          onClick={() => go(createCheckoutSession, { plan, launchPrice })}
         >
-          Continue — {PLANS[plan].price}
+          Continue{pricesReady && ` — ${plans[plan].price}`}
         </Button>
       ) : (
         <SignInButtons label="Sign in to go Premium" />

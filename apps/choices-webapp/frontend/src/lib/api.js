@@ -141,8 +141,8 @@ export const adminListFlags = async () =>
 
 export const adminSetFlag = async (name, enabled, version) =>
   post("adminSetFlag", { name, enabled, version }, await authHeaders());
-export const createCheckoutSession = async (plan) =>
-  post("createCheckoutSession", { plan }, await authHeaders());
+export const createCheckoutSession = async ({ plan, launchPrice }) =>
+  post("createCheckoutSession", { plan, launchPrice }, await authHeaders());
 export const createPortalSession = async () =>
   post("createPortalSession", {}, await authHeaders());
 // In-app "Cancel subscription" (the Cutty page): cancels at period end.

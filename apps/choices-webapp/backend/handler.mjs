@@ -46,6 +46,7 @@ import { applyGameToHistory, anonRecord, userHistoryEntries } from "./history.mj
 import { verifyIdToken, AuthError } from "./auth.mjs";
 import {
   billingEnabled,
+  launchPricesConfigured,
   createCheckoutSession,
   createPortalSession,
   cancelSubscription,
@@ -82,6 +83,7 @@ import {
   FLAGS_PK,
   configureFlagsStore,
   publicFlags,
+  isEnabled,
   listFlags,
   mergeView,
   bustFlagsCache,
@@ -252,7 +254,7 @@ export async function handler(event) {
       case "adminSetPremium":
         return reply(200, await doAdminSetPremium(user, body));
       case "getFlags":
-        return reply(200, { flags: await publicFlags(), ...iosRequirement() }, FLAGS_HEADERS);
+        return reply(200, { flags: await clientFlags(), ...iosRequirement() }, FLAGS_HEADERS);
       case "adminListFlags":
         return reply(200, await doAdminListFlags(user));
       case "adminSetFlag":
@@ -1148,6 +1150,12 @@ function iosRequirement() {
   return { ios: { minVersion, storeUrl } };
 }
 
+// The price flag reads as off until its Stripe prices exist, so the page never
+// shows a price checkout can't charge.
+async function clientFlags() {
+  return { ...(await publicFlags()), release_launch_price: await launchPriceOn() };
+}
+
 async function doAdminListFlags(user) {
   assertFlagAdmin(user);
   return listFlags();
@@ -1289,6 +1297,12 @@ async function doAdminSetPremium(user, body) {
 
 // --- Billing (premium subscription) ---
 
+// Prices for new web subscribers. Existing subscriptions keep their own price
+// in Stripe whatever this says.
+async function launchPriceOn() {
+  return launchPricesConfigured() && (await isEnabled("release_launch_price"));
+}
+
 async function doCreateCheckoutSession(user, body) {
   if (!user) throw new HttpError(401, "Sign in required.", "SIGN_IN_REQUIRED");
   if (!billingEnabled()) {
@@ -1299,10 +1313,17 @@ async function doCreateCheckoutSession(user, body) {
   if (appleActive(item.applePremium)) {
     throw new BillingError(409, "You already have Premium.", "ALREADY_PREMIUM");
   }
+  const launch = await launchPriceOn();
+  // Never charge a price other than the one on the page. A page opened before
+  // the switch (or a build that doesn't say) showed the original price.
+  if ((body.launchPrice === true) !== launch) {
+    throw new BillingError(409, "The price has changed. Reload the page to see it.", "PRICE_CHANGED");
+  }
   const { url, customerId } = await createCheckoutSession(
     item,
     body.plan,
-    process.env.SITE_URL
+    process.env.SITE_URL,
+    { launch }
   );
   // Persist a newly-minted customer id before redirecting; webhooks for
   // subscription events resolve the user via metadata either way.

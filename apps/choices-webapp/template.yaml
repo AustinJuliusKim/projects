@@ -110,6 +110,16 @@ Parameters:
     Type: String
     Default: ""
     Description: Stripe Price id for the annual premium plan ($24/yr)
+  StripeLaunchPriceMonthly:
+    Type: String
+    Default: ""
+    Description: >
+      Stripe Price id for new monthly subscribers after iOS launch ($4.99/mo).
+      Used only with StripeLaunchPriceAnnual and the release_launch_price flag.
+  StripeLaunchPriceAnnual:
+    Type: String
+    Default: ""
+    Description: Stripe Price id for new annual subscribers after iOS launch ($29.99/yr)
   AppleTeamId:
     Type: String
     Default: ""
@@ -298,6 +308,8 @@ Resources:
           STRIPE_WEBHOOK_SECRET: !Ref StripeWebhookSecret
           STRIPE_PRICE_MONTHLY: !Ref StripePriceMonthly
           STRIPE_PRICE_ANNUAL: !Ref StripePriceAnnual
+          STRIPE_LAUNCH_PRICE_MONTHLY: !Ref StripeLaunchPriceMonthly
+          STRIPE_LAUNCH_PRICE_ANNUAL: !Ref StripeLaunchPriceAnnual
           # Checkout/portal redirect base (trailing slash). Reuses the
           # Cognito callback URL — billing requires sign-in, so it's always
           # set when billing is; deriving from SiteDistribution would be a
