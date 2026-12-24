@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon. Same art as frontend/public/favicon.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.066"
+        android:scaleY="0.066"
+        android:translateX="-4.896"
+        android:translateY="-4.896">
+        <path
+            android:pathData="M120,92h99a28,28 0,0 1,28 28v99a28,28 0,0 1,-28 28h-99a28,28 0,0 1,-28 -28v-99a28,28 0,0 1,28 -28z"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="24" />
+        <path
+            android:pathData="M293,92h99a28,28 0,0 1,28 28v99a28,28 0,0 1,-28 28h-99a28,28 0,0 1,-28 -28v-99a28,28 0,0 1,28 -28z"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="24" />
+        <path
+            android:pathData="M120,265h99a28,28 0,0 1,28 28v99a28,28 0,0 1,-28 28h-99a28,28 0,0 1,-28 -28v-99a28,28 0,0 1,28 -28z"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="24" />
+        <path
+            android:pathData="M293,265h99a28,28 0,0 1,28 28v99a28,28 0,0 1,-28 28h-99a28,28 0,0 1,-28 -28v-99a28,28 0,0 1,28 -28z"
+            android:strokeColor="#ffffff"
+            android:strokeWidth="24" />
+        <group
+            android:scaleX="3.4"
+            android:scaleY="3.4"
+            android:translateX="302"
+            android:translateY="302">
+            <path
+                android:fillColor="#ffffff"
+                android:pathData="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-6v-3.1c1.63-.33 2.98-1.46 3.61-2.96C17.08 12.63 19 10.55 19 8V7c0-1.1-.9-2-2-2zm-2 3c0 1.77-1.02 3.29-2.5 4.03V5h2v3zM5 8V7h2v5.03C5.52 11.29 5 9.77 5 8z" />
+        </group>
+    </group>
+</vector>

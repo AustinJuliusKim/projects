@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appName">Choices</string>
+
+    <!-- The app's half of the proof that it and the site share an owner. The
+         site's half is frontend/public/.well-known/assetlinks.json. -->
+    <string name="assetStatements" translatable="false">
+        [{\"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {\"namespace\": \"web\", \"site\": \"https://choices.austinjuliuskim.com\"}},
+         {\"relation\": [\"delegate_permission/common.handle_all_urls\"],
+          \"target\": {\"namespace\": \"web\", \"site\": \"https://preview.choices.austinjuliuskim.com\"}}]
+    </string>
+</resources>

@@ -4,7 +4,7 @@ import { track } from "@/lib/api.js";
 import { getProfile } from "@/lib/auth.js";
 import { readStreak } from "@/lib/streakCache.js";
 import { premiumEnabled } from "@/lib/iap.js";
-import { isNative } from "@/lib/platform.js";
+import { isStoreApp } from "@/lib/platform.js";
 import Button from "@/components/Button.jsx";
 
 // "Fill my 4" (suggestion engine Phase 3). Renders occasion chips + the
@@ -39,8 +39,8 @@ export default function FillMyFour({ request, onFill, signedIn = true, context =
   }, []); // mount-once by design; context/trackOpts are stable for a mounted form
 
   if (!AI_ENABLED) return null;
-  // A locked teaser is an upsell, which native can't show without a purchase.
-  if (isNative && !premiumEnabled && !premium) return null;
+  // A locked teaser is an upsell, which a store app can't show without a purchase.
+  if (isStoreApp && !premiumEnabled && !premium) return null;
 
   async function onClick() {
     setNote(null);

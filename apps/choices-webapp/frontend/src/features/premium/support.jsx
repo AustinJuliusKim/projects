@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Coffee, Croissant, Sparkles } from "lucide-react";
 import { iapEnabled } from "@/lib/iap.js";
-import { isNative } from "@/lib/platform.js";
+import { isAndroidApp, isStoreApp } from "@/lib/platform.js";
 import Button from "@/components/Button.jsx";
 
 // Tip-the-dev links + premium tease (growth plan §8). Tips are goodwill /
@@ -33,11 +33,11 @@ const TIP_LINKS = [
 // onTip(platformId): optional fire-and-forget beacon — only callers with a
 // claimed seat can report (the landing page has no pairing context).
 //
-// Hidden in the native shell: Apple guideline 3.1.1 requires developer tips
-// inside an iOS app to use In-App Purchase — external payment links there
-// risk App Store rejection. Web only.
+// Hidden in the store apps: Apple guideline 3.1.1 requires developer tips
+// inside an iOS app to use In-App Purchase, and Google Play has the same rule
+// for digital purchases. Web only.
 export default function TipJar({ compact = false, lead, onTip }) {
-  if (isNative || TIP_LINKS.length === 0) return null;
+  if (isStoreApp || TIP_LINKS.length === 0) return null;
 
   const links = (
     <span className="tip-btns">
@@ -85,7 +85,7 @@ export function PremiumTease({ onInterest }) {
   const [noted, setNoted] = useState(false);
 
   // "Coming soon" beside a live App Store subscription invites a rejection.
-  if (iapEnabled) return null;
+  if (iapEnabled || isAndroidApp) return null;
   if (noted) {
     return <p className="premium-tease muted">Thanks — noted!</p>;
   }

@@ -1,7 +1,7 @@
 // App Store purchases, wired to the build config (logic in iapCore.mjs).
 import { authEnabled, hasSession, getProfile } from "@/lib/auth.js";
 import { syncApplePurchases } from "@/lib/api.js";
-import { isNative } from "@/lib/platform.js";
+import { isNative, isAndroidApp } from "@/lib/platform.js";
 import { createIap, iapAvailable } from "@/lib/iapCore.mjs";
 import { reloadMe } from "@/hooks/useMe.js";
 
@@ -14,7 +14,8 @@ export const iapEnabled = iapAvailable({ isNative, authEnabled, ...productIds })
 
 // Whether Premium is surfaced at all. Native may only sell through the App
 // Store (3.1.1), so without it there are no Premium tabs, links or upsells.
-export const premiumEnabled = isNative ? iapEnabled : authEnabled;
+// The Android app sells nothing until Play Billing is built.
+export const premiumEnabled = isNative ? iapEnabled : authEnabled && !isAndroidApp;
 
 const currentSub = () => (hasSession() ? getProfile()?.sub ?? null : null);
 
