@@ -54,6 +54,33 @@ Develop → Simulator → Choices.
 Free-tier limits: provisioning profile expires every **7 days** (re-run from
 Xcode to refresh), max 3 sideloaded apps, no push entitlement, no TestFlight.
 
+## Privacy manifest
+
+`ios/App/App/PrivacyInfo.xcprivacy` declares what the app collects and why it
+reads file timestamps (`@capacitor/filesystem` requires reason `C617.1`). It
+covers what the iOS app does **today**, which is guest play. The web privacy
+policy covers more, because accounts, Premium and "near me" are web-only.
+
+| In the manifest | What it is | Linked to the person |
+|---|---|---|
+| Gameplay content | Choices, cuts, winners | Yes: stored under the pairing, which can hold an account ID |
+| Product interaction | Events such as "game finished", order links tapped | Yes: raw events carry the pairing ID |
+| Performance data | Loading times (CloudWatch RUM, when configured) | No |
+| Other diagnostic data | Errors | No |
+
+Add these in the same PR that brings the feature to the iOS app:
+
+| Feature | Add (`NSPrivacyCollectedDataType…`) |
+|---|---|
+| Sign in with Apple or Google | `Name`, `EmailAddress`, `UserID`, all linked |
+| Native push | `DeviceID`, linked |
+| In-app purchase | `PurchaseHistory`, linked |
+| "Near me" (also needs `NSLocationWhenInUseUsageDescription`) | `CoarseLocation` |
+
+To verify on a Mac: Product → Archive, then Control-click the archive in the
+Organizer → Generate Privacy Report. Use that report to fill in the App Store
+Connect privacy answers.
+
 ## What's intentionally different in the native shell
 
 - No service worker / Web Push (inert in WKWebView; APNs comes with the paid
