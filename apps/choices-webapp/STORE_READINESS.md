@@ -2,6 +2,8 @@
 
 _Assessment date: 2026-07-15. Scope: `frontend/` UX only. No app-code changes were made for this report (assessment-only, per session decision). Palette stays indigo/slate._
 
+> **Status, 2026-12-24.** This is a dated snapshot. Since then P0 and most of P1 have shipped (shared `Button`, 44pt targets, focus rings, persistent nav, a wider-screen breakpoint; no Android back-button handling yet), so the yellow rows below are out of date. **P2, in-app purchase, is still open**, and the paid launch also needs Sign in with Apple, in-app account deletion, native push, and live privacy and terms pages. The privacy manifest is in the Xcode project but unverified on a Mac (see `docs/ios.md`).
+
 ## Verdict
 
 **~80% store-ready.** Choices is genuinely mobile-first — it is *not* a desktop web app squeezed onto a phone. It already ships the Capacitor iOS shell, safe-area insets, a PWA manifest with real icons, native haptics, and full reduced-motion handling. The gaps that keep it from feeling "native at a glance" are small and mechanical: **touch-target sizes, button/element consistency, and press/focus feedback.** The one true *launch* blocker (for a paid iOS release) is **In-App Purchase** — Premium is web-only Stripe today.

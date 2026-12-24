@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Source for frontend/public/og-card.png (1200×630). Colors mirror :root in
+     frontend/src/styles.css and the share card in revealCard.js. Re-render after
+     a palette change: screenshot this page at 1200×630, device scale factor 1,
+     with Inter installed. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      :root {
+        --indigo: #5b5bf7;
+        --indigo-text: #b3b3fc;
+        --bg: #0b1020;
+        --text: #f4f4f0;
+        --struck: #8b93a8;
+        --red: #ff4d5e;
+        --winner: #22c55e;
+      }
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        width: 1200px;
+        height: 630px;
+        padding: 0 96px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        overflow: hidden;
+        font-family: Inter, sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(900px 620px at 100% 100%, rgb(91 91 247 / 0.42), transparent 72%),
+          var(--bg);
+      }
+      h1 {
+        display: flex;
+        align-items: center;
+        gap: 28px;
+        font-size: 112px;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        line-height: 1;
+      }
+      h1 img { width: 96px; height: 96px; }
+      .tagline { margin-top: 34px; font-size: 44px; font-weight: 600; letter-spacing: -0.015em; color: var(--indigo-text); }
+      .choices { display: flex; gap: 20px; margin-top: 54px; }
+      .choice {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        height: 86px;
+        padding: 0 36px;
+        border: 2px solid rgb(244 244 240 / 0.14);
+        border-radius: 24px;
+        background: rgb(244 244 240 / 0.05);
+        font-size: 34px;
+        font-weight: 600;
+        color: var(--struck);
+      }
+      .choice span { position: relative; }
+      .choice span::after {
+        content: "";
+        position: absolute;
+        inset: calc(50% - 1px) -9px auto;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--red);
+      }
+      .winner { border: 3px solid var(--winner); background: rgb(34 197 94 / 0.15); font-weight: 700; color: var(--text); }
+      .winner svg { width: 38px; height: 38px; fill: var(--winner); }
+      .footer { margin-top: 54px; font-size: 30px; font-weight: 500; color: var(--struck); }
+    </style>
+  </head>
+  <body>
+    <h1>Choices <img src="../frontend/public/favicon.svg" alt="" /></h1>
+    <p class="tagline">Decide what to eat, together.</p>
+    <div class="choices">
+      <div class="choice"><span>Pizza</span></div>
+      <div class="choice"><span>Tacos</span></div>
+      <div class="choice"><span>Sushi</span></div>
+      <div class="choice winner">
+        Ramen
+        <svg viewBox="0 0 24 24"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-6v-3.1c1.63-.33 2.98-1.46 3.61-2.96C17.08 12.63 19 10.55 19 8V7c0-1.1-.9-2-2-2zm-2 3c0 1.77-1.02 3.29-2.5 4.03V5h2v3zM5 8V7h2v5.03C5.52 11.29 5 9.77 5 8z" /></svg>
+      </div>
+    </div>
+    <p class="footer">4 choices · 3 cuts · 1 winner</p>
+  </body>
+</html>

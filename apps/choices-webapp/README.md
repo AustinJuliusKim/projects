@@ -37,7 +37,7 @@ on the game path. Everything below is provisioned by the single SAM template.
 ```mermaid
 flowchart TD
     subgraph Client
-        spa["React 18 + Vite SPA<br>polls getState every 3s"]
+        spa["React 19 + Vite SPA<br>polls getState every 3s"]
         cap["Capacitor shell<br>iOS wrapper — haptics, share, browser"]
         rum["aws-rum-web<br>CloudWatch RUM"]
         spa --- cap

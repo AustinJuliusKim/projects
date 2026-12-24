@@ -1,7 +1,7 @@
 # Choices UX overhaul — replayability when paired
 
-Status: **Phases 1–2 built and reviewed on `claude/funny-noether-ivped4`, not deployed** (started 2026-12-03). Living doc; updated as decisions land.
-PRs: AustinJuliusKim/projects#119, AustinJuliusKim/ObsidianVault#62.
+Status: **Phases 1–4 merged and live in production** (started 2026-12-03, checked 2026-12-24). `release_replay_loop` and `release_ux_pass` are both on; Phase 4 is unflagged. Not yet checked on a real iPhone.
+PRs: AustinJuliusKim/projects#119 (Phases 1–2), #120 (Phase 3), #121 (Phase 4); AustinJuliusKim/ObsidianVault#62, #63.
 Vault notes consulted: `Choices Webapp.md`, `Choices Growth Plan.md` (ObsidianVault@f761c10).
 
 ## Problem
@@ -113,9 +113,9 @@ auto-assignment.
 - Phase 2: `lucide-react` added, +3.9 kB gzip on the main bundle.
 - `rematch` event is schema v2 (`source` gains `repeat`); chip taps are not
   tracked separately.
-- Known gap while the flag is off: the backend already lets anyone start,
-  but the old UI still shows the Premium "skip the wait" upsell. Keep the
-  flag-off window short.
+- Known gap while the flag is off (closed, the flag is now on): the backend
+  already lets anyone start, but the old UI still shows the Premium "skip the
+  wait" upsell.
 - Not verified: iOS/native shell, real push, a partner starting a game while
   the other is on the hub (relies on existing polling).
 
@@ -143,17 +143,15 @@ auto-assignment.
   time the sheet opens.
 
 ## Open questions
-- What Christine actually taps is still unobserved; worth watching once the
-  flag is on.
+- What Christine actually taps is still unobserved; worth watching now that
+  the flag is on.
 
 ## Task briefs
 `misc/coding-team/choices-replay/001-paired-replay-loop.md`,
 `002-lucide-icons.md`, `003-wider-ux-pass.md`.
 
 ## Ops tasks (running list)
-- Backend deploy required for D1 (Lambda change). No new env vars so far.
-- After deploy, flip `release_replay_loop` in the admin Flags tab (staging first).
-- `release_ux_pass` is a separate flag; needs the backend deployed first (seat guard, push copy).
+- Done: backend deployed, and `release_replay_loop` and `release_ux_pass` turned on.
 - Check Stripe product/price descriptions and marketing copy for the retired out-of-turn perk.
 - Vault: `/vault-sync` before shipping; `Choices Webapp.md` premium-perk
   entry must be updated for D1.
