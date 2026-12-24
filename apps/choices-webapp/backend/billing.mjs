@@ -125,6 +125,18 @@ export async function cancelSubscription(userItem) {
   }
 }
 
+// Deleting a customer also cancels its subscriptions immediately. False when
+// Stripe has no such customer (already deleted, or another mode/account).
+export async function deleteCustomer(customerId) {
+  try {
+    await getStripe().customers.del(customerId);
+    return true;
+  } catch (err) {
+    if (err?.code === "resource_missing") return false;
+    throw toBillingError(err);
+  }
+}
+
 // Best-effort backfill: match an existing Stripe customer by email and pull
 // their live subscription, so an account that subscribed outside the app's
 // own Checkout (e.g. created in the dashboard, or before the Live webhook was

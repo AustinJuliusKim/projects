@@ -16,7 +16,7 @@ function getVerifier() {
   return verifier;
 }
 
-// Returns { sub, email, name } or null when no token was sent.
+// Returns { sub, username, email, name, groups } or null when no token was sent.
 // Throws on a bad/expired token or when auth isn't configured on this stack.
 export async function verifyIdToken(authorizationHeader) {
   if (!authorizationHeader) return null;
@@ -29,6 +29,9 @@ export async function verifyIdToken(authorizationHeader) {
     const claims = await getVerifier().verify(token);
     return {
       sub: claims.sub,
+      // The pool username (not the sub, for federated users) — what Cognito's
+      // admin APIs address an account by.
+      username: claims["cognito:username"] ?? claims.sub,
       email: claims.email ?? null,
       name: claims.name ?? claims.email ?? null,
       // Cognito group memberships (e.g. the §10c "admin" flag-management

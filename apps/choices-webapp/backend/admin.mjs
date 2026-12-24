@@ -1,6 +1,6 @@
 // Owner-only ops aggregates for the activity dashboard.
 //
-// Everything here is a PURE reducer over raw PAIR# items — no I/O — so it
+// Everything here is a PURE reducer over raw table items — no I/O — so it
 // unit-tests without DynamoDB and structurally cannot leak a record: it only
 // ever returns counts and frequency aggregates, never a game/user/code/token.
 // This is the load-bearing enforcement of constitution rules 6 & 9 ("no
@@ -21,6 +21,83 @@ export function isAdmin(sub, adminSubsCsv) {
   return allow.includes(sub);
 }
 
+// The synthetic canary (ops/canary.yaml) plays one real game a day with every
+// choice starting "Canary " — never count it.
+function isCanaryGame(choices) {
+  return (
+    Array.isArray(choices) &&
+    choices.length > 0 &&
+    choices.every((c) => String(c).startsWith("Canary "))
+  );
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+// A game this young hasn't had a fair chance to be followed by another.
+const LOOP_GRACE_DAYS = 3;
+// Venture Plan kill criteria, judged 90 days after iOS launch.
+const TRACTION_TARGETS = { monthlyUsers: 1000, payingSubscribers: 10, loopRate: 0.25 };
+
+// items: projected PAIR#, GAME# and USER# items. Returns counts only.
+export function aggregateTraction(items = [], { now = Date.now() } = {}) {
+  const pairingIdOf = (it) => it.pairingId ?? it.pk.slice("PAIR#".length);
+  const canaries = new Set();
+  for (const it of items) {
+    const isPair = it.pk.startsWith("PAIR#");
+    if (!isPair && !it.pk.startsWith("GAME#")) continue;
+    if (isCanaryGame(isPair ? it.game?.choices : it.choices)) canaries.add(pairingIdOf(it));
+  }
+
+  const games = [];
+  const latestNumber = new Map(); // pairingId -> highest game number seen
+  const subs = { payingSubscribers: 0, cancelling: 0, complimentary: 0 };
+  let accounts = 0;
+
+  for (const it of items) {
+    if (it.pk.startsWith("USER#")) {
+      if (it.deletedAt != null) continue;
+      accounts += 1;
+      const { status, stripeSubId, cancelAtPeriodEnd } = it.premium ?? {};
+      if (stripeSubId && ["active", "past_due"].includes(status)) {
+        subs.payingSubscribers += 1;
+        if (cancelAtPeriodEnd) subs.cancelling += 1;
+      } else if (!stripeSubId && status === "active") {
+        subs.complimentary += 1;
+      }
+      continue;
+    }
+    const isGame = it.pk.startsWith("GAME#");
+    if (!isGame && !it.pk.startsWith("PAIR#")) continue;
+    const pairingId = pairingIdOf(it);
+    if (canaries.has(pairingId)) continue;
+    const number = (isGame ? it.number : it.gameNumber) ?? 0;
+    latestNumber.set(pairingId, Math.max(latestNumber.get(pairingId) ?? 0, number));
+    if (isGame) games.push({ pairingId, number, completedAt: it.completedAt });
+  }
+
+  const daysAgo = (n) => now - n * DAY_MS;
+  const last30 = games.filter((g) => g.completedAt >= daysAgo(30));
+  const eligible = last30.filter((g) => g.completedAt <= daysAgo(LOOP_GRACE_DAYS));
+  const looped = eligible.filter((g) => latestNumber.get(g.pairingId) > g.number);
+
+  return {
+    gamesCompleted30d: last30.length,
+    gamesCompleted7d: games.filter((g) => g.completedAt >= daysAgo(7)).length,
+    gamesCompletedPrev7d: games.filter(
+      (g) => g.completedAt >= daysAgo(14) && g.completedAt < daysAgo(7)
+    ).length,
+    activePairings30d: new Set(last30.map((g) => g.pairingId)).size,
+    loop: {
+      eligible: eligible.length,
+      looped: looped.length,
+      rate: eligible.length ? looped.length / eligible.length : null,
+    },
+    ...subs,
+    accounts,
+    targets: { ...TRACTION_TARGETS },
+    generatedAt: now,
+  };
+}
+
 // pairItems: raw PAIR# items projected to { pk, game, userA, userB }.
 // Returns anonymous aggregates only.
 export function aggregateActive(pairItems = [], { choiceFloor = DEFAULT_CHOICE_FLOOR } = {}) {
@@ -29,7 +106,9 @@ export function aggregateActive(pairItems = [], { choiceFloor = DEFAULT_CHOICE_F
   const users = new Set();
   const choiceCounts = new Map(); // label -> # distinct active games it appears in
 
-  for (const it of pairItems) {
+  const realPairs = pairItems.filter((it) => !isCanaryGame(it?.game?.choices));
+
+  for (const it of realPairs) {
     const g = it?.game;
     if (!g || g.status !== "active") continue;
     gamesInProgress += 1;
@@ -58,7 +137,7 @@ export function aggregateActive(pairItems = [], { choiceFloor = DEFAULT_CHOICE_F
     .map(([label, count]) => ({ label, count }));
 
   return {
-    recentPairings: pairItems.length, // all PAIR# scanned (active + waiting + finished-within-TTL)
+    recentPairings: realPairs.length, // all PAIR# scanned (active + waiting + finished-within-TTL)
     gamesInProgress,
     activeByTurn: byTurn,
     distinctActiveUsers: users.size,

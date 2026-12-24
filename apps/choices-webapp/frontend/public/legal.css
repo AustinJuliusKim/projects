@@ -1,0 +1,49 @@
+/* Shared by privacy.html and terms.html. Static pages, so the app's own
+   stylesheet (which locks document scrolling) doesn't apply. */
+:root {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: #0b1020;
+  color: #f4f4f0;
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main {
+  max-width: 660px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 28px) 20px 72px;
+}
+h1 {
+  margin: 28px 0 4px;
+  font-size: 1.9rem;
+  line-height: 1.2;
+}
+h2 {
+  margin: 36px 0 8px;
+  font-size: 1.2rem;
+}
+p,
+li {
+  overflow-wrap: anywhere;
+}
+ul {
+  padding-left: 1.2em;
+}
+li {
+  margin: 8px 0;
+}
+a {
+  color: #a5a5ff;
+}
+a:focus-visible {
+  outline: 2px solid #a5a5ff;
+  outline-offset: 3px;
+}
+.home {
+  display: inline-block;
+  padding: 10px 0;
+}
+.muted {
+  color: #94a3b8;
+}

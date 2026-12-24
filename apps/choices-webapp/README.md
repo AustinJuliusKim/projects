@@ -375,6 +375,7 @@ template.yaml        SAM: DynamoDB + Lambda (Function URL) + S3/CloudFront hosti
 deploy-frontend.sh   Build + publish the frontend from stack outputs
 backend/
   handler.mjs        Lambda: createPairing | claimSeat | getState | eliminate | rematch | subscribe
+                     | deleteAccount | getAdminTraction | ... (full list in the file header)
   game.mjs           Pure turn/elimination/winner logic
   game.test.mjs      Unit tests (node --test)
   push.mjs           web-push helper

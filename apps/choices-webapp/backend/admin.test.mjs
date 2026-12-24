@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aggregateActive, isAdmin } from "./admin.mjs";
+import { aggregateActive, aggregateTraction, isAdmin } from "./admin.mjs";
 
 // A PAIR# item projected to what scanActivePairings returns.
 function pair({ status = "active", turn = "A", choices = [], userA = null, userB = null } = {}) {
@@ -82,4 +82,84 @@ test("aggregateActive: a repeated label within one game counts once", () => {
   );
   const pizza = a.topChoicesInPlay.find((c) => c.label.toLowerCase() === "pizza");
   assert.equal(pizza.count, 1);
+});
+
+const NOW = Date.UTC(2027, 0, 31);
+const DAY = 24 * 3600 * 1000;
+const game = (pairingId, number, daysAgo, choices = ["Pizza", "Tacos"]) => ({
+  pk: `GAME#${pairingId}#${number}`,
+  pairingId,
+  number,
+  completedAt: NOW - daysAgo * DAY,
+  choices,
+});
+const user = (id, premium, extra = {}) => ({ pk: `USER#${id}`, premium, ...extra });
+
+test("aggregateTraction: window boundaries for 30, 7 and prior-7 days", () => {
+  const t = aggregateTraction(
+    [game("a", 1, 7), game("b", 1, 7.001), game("c", 1, 14), game("d", 1, 14.001),
+     game("e", 1, 30), game("f", 1, 30.001)],
+    { now: NOW }
+  );
+  assert.equal(t.gamesCompleted7d, 1);
+  assert.equal(t.gamesCompletedPrev7d, 2);
+  assert.equal(t.gamesCompleted30d, 5);
+  assert.equal(t.activePairings30d, 5);
+});
+
+test("aggregateTraction: loop counts a later GAME# or a higher PAIR#.gameNumber", () => {
+  const t = aggregateTraction(
+    [
+      game("viaGame", 1, 10), game("viaGame", 2, 1), // 1 looped; 2 too young
+      game("viaPair", 1, 3), // exactly at the 3-day edge: eligible
+      { pk: "PAIR#viaPair", gameNumber: 2 },
+      game("flat", 1, 30),
+      { pk: "PAIR#flat", gameNumber: 1 },
+      game("young", 1, 2.999),
+    ],
+    { now: NOW }
+  );
+  assert.deepEqual(t.loop, { eligible: 3, looped: 2, rate: 2 / 3 });
+});
+
+test("aggregateTraction: loop rate is null with nothing eligible", () => {
+  const t = aggregateTraction([game("a", 1, 1)], { now: NOW });
+  assert.deepEqual(t.loop, { eligible: 0, looped: 0, rate: null });
+});
+
+test("the canary is excluded from traction and the dashboard", () => {
+  const canary = ["Canary Ramen", "Canary Pizza"];
+  const t = aggregateTraction(
+    [
+      game("canary", 1, 5, canary),
+      { pk: "PAIR#canary", gameNumber: 1, game: { choices: canary } },
+      game("real", 1, 5, ["Canary Wharf", "Soho"]),
+    ],
+    { now: NOW }
+  );
+  assert.equal(t.gamesCompleted30d, 1);
+  assert.equal(t.activePairings30d, 1);
+  assert.equal(t.loop.eligible, 1);
+
+  const a = aggregateActive([pair({ choices: canary }), pair()]);
+  assert.equal(a.gamesInProgress, 1);
+  assert.equal(a.recentPairings, 1);
+});
+
+test("aggregateTraction: paying vs complimentary, tombstones excluded", () => {
+  const t = aggregateTraction(
+    [
+      user("1", { status: "active", stripeSubId: "s1" }),
+      user("2", { status: "past_due", stripeSubId: "s2", cancelAtPeriodEnd: true }),
+      user("3", { status: "active" }),
+      user("4", { status: "canceled", stripeSubId: "s4" }),
+      user("5", { status: "none" }),
+      user("6", undefined, { deletedAt: NOW }),
+    ],
+    { now: NOW }
+  );
+  assert.equal(t.payingSubscribers, 2);
+  assert.equal(t.cancelling, 1);
+  assert.equal(t.complimentary, 1);
+  assert.equal(t.accounts, 5);
 });

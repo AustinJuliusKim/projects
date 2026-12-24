@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { getAdminOverview, adminSetPremium } from "@/lib/api.js";
 import { getProfile, signIn } from "@/lib/auth.js";
 import AdminSkeleton from "@/features/admin/AdminSkeleton.jsx";
+import StatTile from "@/features/admin/StatTile.jsx";
 import Button from "@/components/Button.jsx";
 
 // Owner-only activity dashboard (anonymous aggregates). Polls every 30s using
@@ -183,15 +184,6 @@ function Overview({ data, stale }) {
         updated {data.generatedAt ? new Date(data.generatedAt).toLocaleTimeString() : "—"}
       </p>
     </>
-  );
-}
-
-function StatTile({ num, label }) {
-  return (
-    <div className="stat-tile">
-      <div className="stat-num">{num ?? 0}</div>
-      <div className="stat-label">{label}</div>
-    </div>
   );
 }
 
