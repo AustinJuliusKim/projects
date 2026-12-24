@@ -60,6 +60,12 @@ export const FLAG_DEFS = Object.freeze({
     type: "release",
     public: true,
   },
+  release_launch_price: {
+    default: false,
+    description: "New web subscribers pay $4.99/$29.99 (turn on when iOS launches). Does nothing until the launch price ids are set on the stack.",
+    type: "release",
+    public: true,
+  },
 });
 
 // Injected I/O (house style: node:test has no ergonomic ESM mocking).

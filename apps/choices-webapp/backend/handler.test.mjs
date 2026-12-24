@@ -19,6 +19,7 @@ import {
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { handler } from "./handler.mjs";
 import { createGame, applyElimination } from "./game.mjs";
+import { bustFlagsCache } from "./flags.mjs";
 import { _setVerifierForTests } from "./auth.mjs";
 import { _setStripeForTests } from "./billing.mjs";
 import { _setPlacesFetchForTests } from "./places.mjs";
@@ -1008,6 +1009,58 @@ test("createCheckoutSession requires sign-in and a known plan", async () => {
   // Newly-minted customer id persisted on the user item.
   const saved = ddbMock.commandCalls(PutCommand).at(-1).args[0].input.Item;
   assert.equal(saved.premium.stripeCustomerId, "cus_1");
+});
+
+test("launch price: charged only when switched on, configured and shown", async () => {
+  Object.assign(process.env, {
+    STRIPE_SECRET_KEY: "sk_test_x", SITE_URL: "https://example.test/",
+    STRIPE_PRICE_MONTHLY: "price_m", STRIPE_PRICE_ANNUAL: "price_y",
+  });
+  _setStripeForTests(fakeStripe());
+  ddbMock.on(GetCommand, { Key: { pk: "USER#u-1" } }).resolves({
+    Item: { pk: "USER#u-1", userId: "u-1", version: 1, stats: {}, recentGames: [], premium: { status: "none" } },
+  });
+  ddbMock.on(PutCommand).resolves({});
+  const setFlag = (enabled) => {
+    bustFlagsCache();
+    ddbMock.on(GetCommand, { Key: { pk: "FLAGS#global" } }).resolves({
+      Item: { flags: { release_launch_price: { enabled } }, version: 1 },
+    });
+  };
+  const checkout = async (plan, launchPrice) => {
+    const res = await handler(postEvent({ action: "createCheckoutSession", plan, launchPrice }, AUTH));
+    const body = JSON.parse(res.body);
+    return body.url?.split("/").pop() ?? body.code;
+  };
+  const shown = async () =>
+    JSON.parse((await handler(getEvent({ action: "getFlags" }))).body).flags.release_launch_price;
+
+  try {
+    // Flag on, but only one price id set: still the original prices.
+    setFlag(true);
+    process.env.STRIPE_LAUNCH_PRICE_MONTHLY = "launch_m";
+    assert.equal(await shown(), false);
+    assert.equal(await checkout("monthly", false), "price_m");
+
+    process.env.STRIPE_LAUNCH_PRICE_ANNUAL = "launch_y";
+    assert.equal(await shown(), true);
+    assert.equal(await checkout("monthly", true), "launch_m");
+    assert.equal(await checkout("annual", true), "launch_y");
+    // Pages showing the old price, including ones that don't say.
+    assert.equal(await checkout("monthly", false), "PRICE_CHANGED");
+    assert.equal(await checkout("monthly", undefined), "PRICE_CHANGED");
+
+    // Prices ready, flag off.
+    setFlag(false);
+    assert.equal(await shown(), false);
+    assert.equal(await checkout("annual", undefined), "price_y");
+    assert.equal(await checkout("annual", true), "PRICE_CHANGED");
+  } finally {
+    for (const k of ["STRIPE_LAUNCH_PRICE_MONTHLY", "STRIPE_LAUNCH_PRICE_ANNUAL", "STRIPE_PRICE_ANNUAL"]) {
+      delete process.env[k];
+    }
+    bustFlagsCache();
+  }
 });
 
 test("billing actions 400 when Stripe is not configured", async () => {

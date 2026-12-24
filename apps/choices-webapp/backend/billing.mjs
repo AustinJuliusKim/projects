@@ -42,15 +42,25 @@ function toBillingError(err) {
   return new BillingError(502, "Payment error — try again.", "STRIPE_ERROR");
 }
 
-export const PLAN_PRICES = () => ({
-  monthly: process.env.STRIPE_PRICE_MONTHLY,
-  annual: process.env.STRIPE_PRICE_ANNUAL,
-});
+export const PLAN_PRICES = (launch = false) =>
+  launch
+    ? {
+        monthly: process.env.STRIPE_LAUNCH_PRICE_MONTHLY,
+        annual: process.env.STRIPE_LAUNCH_PRICE_ANNUAL,
+      }
+    : {
+        monthly: process.env.STRIPE_PRICE_MONTHLY,
+        annual: process.env.STRIPE_PRICE_ANNUAL,
+      };
+
+// Both or neither, so one plan can't change price without the other.
+export const launchPricesConfigured = () =>
+  Object.values(PLAN_PRICES(true)).every(Boolean);
 
 // Returns { url, customerId } — customerId so the caller can persist it on
 // the USER# item the first time.
-export async function createCheckoutSession(userItem, plan, siteUrl) {
-  const price = PLAN_PRICES()[plan];
+export async function createCheckoutSession(userItem, plan, siteUrl, { launch = false } = {}) {
+  const price = PLAN_PRICES(launch)[plan];
   if (!price) throw new BillingError(400, "Unknown plan.", "BAD_PLAN");
 
   try {

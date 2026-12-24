@@ -1,5 +1,5 @@
-/* Shared by privacy.html and terms.html. Static pages, so the app's own
-   stylesheet (which locks document scrolling) doesn't apply. */
+/* Shared by privacy.html, terms.html and delete-account.html. The app's own
+   stylesheet locks document scrolling, so these pages don't use it. */
 :root {
   color-scheme: dark;
 }
@@ -27,7 +27,8 @@ p,
 li {
   overflow-wrap: anywhere;
 }
-ul {
+ul,
+ol {
   padding-left: 1.2em;
 }
 li {

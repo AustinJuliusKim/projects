@@ -98,3 +98,26 @@ Prod's `StripeSecretKey`/`StripeWebhookSecret` are **Live** values held in the
 `sam deploy --parameter-overrides …`. The prod Live webhook endpoint
 (`https://choices.austinjuliuskim.com/api/stripe-webhook`) and its `whsec_` are
 registered in Stripe **Live** mode. Do not put Live keys in GitHub Actions.
+
+## Launch price for new web subscribers
+
+New web subscribers pay the App Store price ($4.99 a month, $29.99 a year) once
+iOS launches. It needs both launch price ids **and** the `release_launch_price`
+flag; until then the site shows and charges the original prices.
+
+1. In Stripe, on the existing Premium product, add two recurring prices: $4.99
+   monthly and $29.99 yearly. Leave the old prices active, because existing
+   subscribers stay on them.
+2. Set `StripeLaunchPriceMonthly` and `StripeLaunchPriceAnnual`. Prod: in
+   `samconfig.toml`. Preview: test-mode ids in `samconfig.toml` `[preview]` and
+   the `deploy-preview` step. Merge and let it deploy.
+3. In the billing portal settings, check whether customers can switch plans. If
+   they can, offering only the new prices would move existing subscribers who
+   switch.
+4. On launch day, turn on `release_launch_price` in Admin, Flags. It takes
+   about a minute. Turning it off brings the original prices back for new
+   subscribers.
+
+Someone who opened the Premium page before the switch is asked to reload, so
+nobody is sent to checkout at a price they weren't shown. Anyone who cancels
+and later resubscribes pays the new price.
