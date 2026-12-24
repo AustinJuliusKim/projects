@@ -252,7 +252,7 @@ export async function handler(event) {
       case "adminSetPremium":
         return reply(200, await doAdminSetPremium(user, body));
       case "getFlags":
-        return reply(200, { flags: await publicFlags() }, FLAGS_HEADERS);
+        return reply(200, { flags: await publicFlags(), ...iosRequirement() }, FLAGS_HEADERS);
       case "adminListFlags":
         return reply(200, await doAdminListFlags(user));
       case "adminSetFlag":
@@ -1117,6 +1117,17 @@ function assertFlagAdmin(user) {
 // CachingDisabled policy under the pricing plan (see template.yaml), so today
 // this header only drives browser caching; §10c accepts 60s-2min propagation.
 const FLAGS_HEADERS = { "cache-control": "public, max-age=60" };
+
+// The oldest iOS app still supported, sent along with the flags every install
+// already fetches at launch. Nothing is added while MIN_IOS_VERSION is blank or
+// malformed, so a typo can't lock anyone out.
+function iosRequirement() {
+  const minVersion = process.env.MIN_IOS_VERSION ?? "";
+  if (!/^\d+(\.\d+)*$/.test(minVersion)) return {};
+  const appId = process.env.APPLE_APP_ID ?? "";
+  const storeUrl = /^\d+$/.test(appId) ? `https://apps.apple.com/app/id${appId}` : null;
+  return { ios: { minVersion, storeUrl } };
+}
 
 async function doAdminListFlags(user) {
   assertFlagAdmin(user);

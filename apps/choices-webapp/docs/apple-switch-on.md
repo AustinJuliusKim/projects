@@ -87,3 +87,23 @@ and restore while signed in to a different Choices account (it should refuse).
 - **`terms.html`** needs: "Subscriptions bought in the iPhone app are billed by
   Apple, renew until you cancel in your App Store settings, and follow Apple's
   refund rules. Deleting your account does not cancel them."
+
+## After launch: the website and the app side by side
+
+The website updates on every merge. An app version stays on people's phones for
+months, so the server has to keep working with old ones.
+
+- **Only add to the API.** Don't remove or rename an action, or a field the app
+  reads. `backend/nativeContract.test.mjs` lists what version 1.0 needs and
+  fails if a change would break it. Extend it with each App Store release.
+- **Keep `release_` flags the app reads.** An installed app treats a flag the
+  server no longer sends as off, so deleting one takes the feature away.
+- **Retire old versions with `MinIosVersion`.** Older installs then see an
+  "Update Choices" screen at their next launch. Set it only once the newer
+  version is live in the App Store. Needs `AppleAppId` for the store button.
+- **Don't turn on the firewall's CAPTCHA rules** (`EnforcementMode=Enforce` in
+  `ops/edge-waf.yaml`) as they stand. The app can't show a CAPTCHA, and neither
+  can the website yet, so nobody could create a game.
+- **Hidden Apple emails.** Someone who hides their email and then pays on the
+  website only gets Stripe's receipts if Stripe's sending domain is registered
+  under Sign in with Apple's email relay settings.

@@ -7,12 +7,13 @@ import Button from "@/components/Button.jsx";
 import LegalLink from "@/components/LegalLink.jsx";
 import SignInButtons from "@/features/account/SignInButtons.jsx";
 import PremiumSkeleton from "@/features/premium/PremiumSkeleton.jsx";
+import OtherSignInHint from "@/features/premium/OtherSignInHint.jsx";
 
 const PLAN_LABELS = { monthly: "Monthly", annual: "Yearly" };
 
 // The iOS paywall. Every price, currency and period comes from StoreKit; none
 // is ever typed here.
-export default function NativePaywall({ signedIn, replayLoop }) {
+export default function NativePaywall({ signedIn, signedInFree, replayLoop }) {
   const [products, setProducts] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -123,6 +124,7 @@ export default function NativePaywall({ signedIn, replayLoop }) {
       </Button>
       {note && <p className="muted">{note}</p>}
       {error && <p className="error">{error}</p>}
+      {signedInFree && <OtherSignInHint />}
       <p className="muted legal-line">
         Payment is charged to your Apple Account. The subscription renews
         automatically until cancelled at least 24 hours before the current

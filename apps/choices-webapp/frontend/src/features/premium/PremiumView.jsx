@@ -5,6 +5,7 @@ import { hasSession } from "@/lib/auth.js";
 import { isNative } from "@/lib/platform.js";
 import SignInButtons from "@/features/account/SignInButtons.jsx";
 import ManageAppleSubscription from "@/features/premium/ManageAppleSubscription.jsx";
+import OtherSignInHint from "@/features/premium/OtherSignInHint.jsx";
 import { useMe } from "@/hooks/useMe.js";
 import { useFlag } from "@/lib/flags.jsx";
 import Button from "@/components/Button.jsx";
@@ -122,16 +123,36 @@ export default function PremiumView() {
               </div>
             )
           )}
+          {/* Stripe is showing, but Apple is billing too. Shown on native,
+              so it names neither Stripe nor the website. */}
+          {p.source !== "apple" && me.appleSubscription && (
+            <>
+              <p className="premium-badge-sub premium-badge-note">
+                You also have an App Store subscription. Cancel one so you don't
+                pay twice.
+              </p>
+              <div className="premium-badge-actions">
+                <ManageAppleSubscription />
+              </div>
+            </>
+          )}
           {error && <p className="error">{error}</p>}
         </div>
       </div>
     );
   }
 
+  // me is loaded and not premium: a signed-in free account.
+  const signedInFree = signedIn && !!me;
+
   if (isNative) {
     return (
       <React.Suspense fallback={null}>
-        <NativePaywall signedIn={signedIn} replayLoop={replayLoop} />
+        <NativePaywall
+          signedIn={signedIn}
+          signedInFree={signedInFree}
+          replayLoop={replayLoop}
+        />
       </React.Suspense>
     );
   }
@@ -184,6 +205,7 @@ export default function PremiumView() {
         <SignInButtons label="Sign in to go Premium" />
       )}
       {error && <p className="error">{error}</p>}
+      {signedInFree && <OtherSignInHint />}
       <p className="muted legal-line">
         <LegalLink page="terms">Terms</LegalLink> ·{" "}
         <LegalLink page="privacy">Privacy policy</LegalLink>

@@ -180,6 +180,14 @@ Parameters:
     Description: >
       Accept sandbox purchases. Must be true during App Review, which buys in
       the sandbox against production.
+  MinIosVersion:
+    Type: String
+    Default: ""
+    Description: >
+      Oldest iOS app version (dotted, e.g. 1.2) still allowed to play. Older
+      installs see an "update the app" screen; the web app is unaffected.
+      Blank or not a dotted version = no minimum. The App Store button needs
+      AppleAppId. Raise it only once the newer version is live in the store.
   AnonSalt:
     Type: String
     NoEcho: true
@@ -308,6 +316,7 @@ Resources:
           APNS_ENVIRONMENT: !Ref ApnsEnvironment
           APPLE_BUNDLE_ID: !Ref ApnsTopic
           APPLE_APP_ID: !Ref AppleAppId
+          MIN_IOS_VERSION: !Ref MinIosVersion
           APPLE_IAP_PRODUCT_MONTHLY: !Ref AppleIapProductMonthly
           APPLE_IAP_PRODUCT_ANNUAL: !Ref AppleIapProductAnnual
           APPLE_IAP_ALLOW_SANDBOX: !Ref AppleIapAllowSandbox
