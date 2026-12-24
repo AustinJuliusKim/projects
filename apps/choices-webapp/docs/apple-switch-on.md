@@ -95,6 +95,9 @@ and restore while signed in to a different Choices account (it should refuse).
 The website updates on every merge. An app version stays on people's phones for
 months, so the server has to keep working with old ones.
 
+- **Turn on `release_ios_store_link`** in Admin, Flags once the listing is live.
+  iPhone browsers then see "Get Choices for iPhone" on the winner screen. It
+  needs `AppleAppId`. Taps are recorded as `app-store` link clicks.
 - **Only add to the API.** Don't remove or rename an action, or a field the app
   reads. `backend/nativeContract.test.mjs` lists what version 1.0 needs and
   fails if a change would break it. Extend it with each App Store release.

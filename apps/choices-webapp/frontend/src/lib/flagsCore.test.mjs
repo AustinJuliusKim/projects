@@ -7,6 +7,7 @@ import {
   resolveFlag,
   updateRequired,
   requiredUpdate,
+  appStoreUrl,
 } from "./flagsCore.mjs";
 
 test("initial state serves defaults, unhydrated", () => {
@@ -73,4 +74,12 @@ test("requiredUpdate lets the player in unless the install is provably old", asy
     }),
     null
   );
+});
+
+test("appStoreUrl accepts only an App Store page", () => {
+  const url = "https://apps.apple.com/app/id1";
+  assert.equal(appStoreUrl({ iosAppUrl: url }), url);
+  for (const res of [undefined, {}, { iosAppUrl: null }, { iosAppUrl: "https://apps.apple.com.evil.test/" }]) {
+    assert.equal(appStoreUrl(res), null);
+  }
 });

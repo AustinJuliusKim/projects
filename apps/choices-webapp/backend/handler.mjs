@@ -254,7 +254,7 @@ export async function handler(event) {
       case "adminSetPremium":
         return reply(200, await doAdminSetPremium(user, body));
       case "getFlags":
-        return reply(200, { flags: await clientFlags(), ...iosRequirement() }, FLAGS_HEADERS);
+        return reply(200, { flags: await clientFlags(), ...iosRequirement(), ...(await iosAppLink()) }, FLAGS_HEADERS);
       case "adminListFlags":
         return reply(200, await doAdminListFlags(user));
       case "adminSetFlag":
@@ -1145,9 +1145,19 @@ const FLAGS_HEADERS = { "cache-control": "public, max-age=60" };
 function iosRequirement() {
   const minVersion = process.env.MIN_IOS_VERSION ?? "";
   if (!/^\d+(\.\d+)*$/.test(minVersion)) return {};
+  return { ios: { minVersion, storeUrl: iosStoreUrl() } };
+}
+
+function iosStoreUrl() {
   const appId = process.env.APPLE_APP_ID ?? "";
-  const storeUrl = /^\d+$/.test(appId) ? `https://apps.apple.com/app/id${appId}` : null;
-  return { ios: { minVersion, storeUrl } };
+  return /^\d+$/.test(appId) ? `https://apps.apple.com/app/id${appId}` : null;
+}
+
+// Where the website sends iPhone players for the app. The app id is set before
+// App Review, so having one doesn't mean the listing is live: the flag does.
+async function iosAppLink() {
+  const iosAppUrl = iosStoreUrl();
+  return iosAppUrl && (await isEnabled("release_ios_store_link")) ? { iosAppUrl } : {};
 }
 
 // The price flag reads as off until its Stripe prices exist, so the page never

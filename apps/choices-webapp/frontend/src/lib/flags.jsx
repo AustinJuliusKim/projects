@@ -5,6 +5,7 @@ import {
   hydrateFlagsState,
   resolveFlag,
   requiredUpdate,
+  appStoreUrl,
 } from "@/lib/flagsCore.mjs";
 import { isNative } from "@/lib/platform.js";
 import UpdateRequired from "@/components/UpdateRequired.jsx";
@@ -29,7 +30,9 @@ export function FlagsProvider({ children }) {
     let alive = true;
     getFlags()
       .then((res) => {
-        if (alive) setState((s) => hydrateFlagsState(s, res?.flags));
+        if (alive) {
+          setState((s) => ({ ...hydrateFlagsState(s, res?.flags), iosAppUrl: appStoreUrl(res) }));
+        }
         if (!isNative) return;
         requiredUpdate(res?.ios, appVersion).then((u) => {
           if (alive) setUpdate(u);
@@ -50,6 +53,11 @@ export function FlagsProvider({ children }) {
 // hydration. Safe outside the provider (context default = defaults).
 export function useFlag(name, fallback) {
   return resolveFlag(useContext(FlagsContext), name, fallback);
+}
+
+// The App Store page, or null until the listing is live (or before hydration).
+export function useIosAppUrl() {
+  return useContext(FlagsContext).iosAppUrl ?? null;
 }
 
 // Whether the one getFlags fetch has resolved (or failed) — for surfaces

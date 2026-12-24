@@ -1,5 +1,5 @@
 import React from "react";
-import { Flame, Share2, RotateCcw } from "lucide-react";
+import { Flame, Share2, RotateCcw, Smartphone } from "lucide-react";
 import { PLATFORMS } from "@/features/game/affiliates.js";
 import TipJar from "@/features/premium/support.jsx";
 import Button from "@/components/Button.jsx";
@@ -7,6 +7,8 @@ import NavButton from "@/components/NavButton.jsx";
 import { authEnabled, hasSession } from "@/lib/auth.js";
 import { premiumEnabled } from "@/lib/iap.js";
 import { useMe } from "@/hooks/useMe.js";
+import { useIosAppUrl } from "@/lib/flags.jsx";
+import { isIosSafari } from "@/lib/push.js";
 
 // One-line account hook for the winner screen (post-value placement, like
 // the tip jar): guests get the sign-in pitch, free accounts the locked-streak
@@ -42,6 +44,21 @@ function WinnerAccountLine() {
   );
 }
 
+// App Store link, offered after the reveal and never before it. Only iPhone
+// browsers see it, and only once the listing is live.
+function GetTheApp({ onClick }) {
+  const url = useIosAppUrl();
+  if (!url || !isIosSafari()) return null;
+  return (
+    <p className="tip-line muted">
+      <a href={url} onClick={onClick}>
+        <Smartphone className="ico-inline" size={16} strokeWidth={1.8} aria-hidden="true" />
+        Get Choices for iPhone
+      </a>
+    </p>
+  );
+}
+
 // The winner card content (flip-card back face): "Get {winner}" + affiliate
 // order buttons + share/new-game actions (Play again leads when replayLoop). The flip mechanics and all game
 // state stay in PlayView; this renders purely from winnerName + callbacks.
@@ -53,6 +70,7 @@ export default function WinnerFace({
   onShare,
   onPlatformClick,
   onTip,
+  onGetApp,
   onStartNewGame,
 }) {
   if (winnerName == null) return null;
@@ -117,6 +135,7 @@ export default function WinnerFace({
             </Button>
           )}
         </div>
+        {complete && <GetTheApp onClick={onGetApp} />}
         <TipJar compact onTip={onTip} />
         {complete && <WinnerAccountLine />}
       </div>

@@ -113,7 +113,7 @@ function liveIndicesFrom(choices, eliminated) {
 export const LINK_PLATFORMS = ["ubereats", "doordash", "grubhub", "opentable"];
 
 // Support/interest beacons (growth plan §8): tip-jar clicks, the premium
-// tease, and reveal-card shares ride the same pipeline but aren't tied to a
+// tease, reveal-card shares, and App Store link taps ride the same pipeline but aren't tied to a
 // finished game — they can fire from the created screen before any cut is
 // made.
 export const SUPPORT_PLATFORMS = [
@@ -121,6 +121,7 @@ export const SUPPORT_PLATFORMS = [
   "tip-stripe",
   "premium-interest",
   "share-reveal",
+  "app-store",
 ];
 
 // Record an outbound order-link click. Order platforms are only valid once

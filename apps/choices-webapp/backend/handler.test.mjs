@@ -1063,6 +1063,27 @@ test("launch price: charged only when switched on, configured and shown", async 
   }
 });
 
+test("getFlags sends the App Store link only with an app id and the flag on", async () => {
+  const link = async (appId, enabled) => {
+    process.env.APPLE_APP_ID = appId;
+    bustFlagsCache();
+    ddbMock.on(GetCommand, { Key: { pk: "FLAGS#global" } }).resolves({
+      Item: { flags: { release_ios_store_link: { enabled } }, version: 1 },
+    });
+    const body = JSON.parse((await handler(getEvent({ action: "getFlags" }))).body);
+    assert.equal("release_ios_store_link" in body.flags, false);
+    return body.iosAppUrl;
+  };
+  try {
+    assert.equal(await link("123", true), "https://apps.apple.com/app/id123");
+    assert.equal(await link("123", false), undefined); // in review, not live
+    assert.equal(await link("", true), undefined);
+  } finally {
+    delete process.env.APPLE_APP_ID;
+    bustFlagsCache();
+  }
+});
+
 test("billing actions 400 when Stripe is not configured", async () => {
   delete process.env.STRIPE_SECRET_KEY;
   const res = await handler(
